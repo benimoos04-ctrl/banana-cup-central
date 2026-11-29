@@ -155,3 +155,27 @@ bracket-section{min-width:0}
 [hidden]{display:none!important}
 @media(max-width:800px){.admin-options{grid-template-columns:1fr}.team-row-actions .btn{font-size:10px;padding:9px}.bracket-stage{width:185px!important;min-width:185px!important}.big-bracket-preview{padding:18px;gap:15px}.big-bracket-preview>span{font-size:38px}.big-bracket-preview strong{font-size:21px}.big-bracket-preview .btn{font-size:10px;padding:10px}}
 @media(max-width:480px){.team-manage-row{align-items:flex-start}.team-row-actions{width:100%;justify-content:flex-start}.top-team{display:none}.stats .stat .stat-mode{font-size:13px}}
+
+
+/* Simple and consistent PCM partnership presentation */
+.pcm-partner{margin:28px 0 42px}
+.pcm-partner-link{display:flex;align-items:center;gap:17px;min-height:92px;padding:13px 24px;background:linear-gradient(115deg,rgba(15,28,48,.96),rgba(11,20,38,.92));border:1px solid rgba(171,119,252,.28);border-left:3px solid #9f48ea;border-radius:12px;text-decoration:none;color:var(--white);transition:border-color .18s,transform .18s}
+.pcm-partner-link:hover{transform:translateY(-2px);border-color:rgba(181,113,255,.65)}
+.pcm-partner-logo{width:66px;height:66px;object-fit:contain;flex:none;border-radius:50%}
+.pcm-partner-info{display:flex;flex-direction:column;min-width:0;gap:4px}
+.pcm-partner-overline{font-size:10px;font-weight:800;letter-spacing:.17em;color:#be91f2}
+.pcm-partner-info strong{font-size:18px;line-height:1.2;font-weight:800;color:#fff}
+.pcm-partner-info strong span{font-weight:600;color:#cdd8ec}
+.pcm-partner-arrow{margin-left:auto;color:#c99bfd;font-size:26px}
+.pcm-footer-link{display:flex;align-items:center;gap:8px;color:#b5c6da;text-decoration:none;font-size:11px}
+.pcm-footer-link img{width:28px;height:28px;object-fit:contain;border-radius:50%;flex:none}
+.pcm-footer-link b{color:#fff}
+.pcm-footer-link:hover{color:#e1c9ff}
+@media(max-width:640px){
+ .pcm-partner-link{gap:11px;padding:12px 14px;min-height:76px}
+ .pcm-partner-logo{width:48px;height:48px}
+ .pcm-partner-info strong{font-size:14px}
+ .pcm-partner-overline{font-size:9px;letter-spacing:.08em}
+ .pcm-partner-arrow{font-size:20px}
+ .pcm-footer-link{justify-content:center}
+}
