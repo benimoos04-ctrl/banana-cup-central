@@ -15,3 +15,5 @@ jobs:
         run: |
           node --check neon-function.js
           node --check static/app.js
+      - name: Verify live Cup site and permission boundaries
+        run: bash scripts/smoke.sh
