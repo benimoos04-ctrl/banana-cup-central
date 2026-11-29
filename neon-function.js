@@ -359,6 +359,8 @@ export default {async fetch(req){
     return new Response(Buffer.from(data,'base64'),{headers:{...HEADERS,'content-type':'image/webp','cache-control':'private, no-store'}});
   }
 
+  if(method==='GET'&&path==='/static/pcm-official-media-partner.png')
+    return new Response(Buffer.from(files.pcm,'base64'),{headers:{...HEADERS,'content-type':'image/png','cache-control':'private, no-store'}});
   if(!path.startsWith('/api/'))return err(404,'Nicht gefunden.');
   try{
     if(!bootPromise)bootPromise=setup();await bootPromise;
