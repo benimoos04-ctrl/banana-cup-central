@@ -5,14 +5,14 @@ const root=document.getElementById('app'), modalRoot=document.getElementById('mo
 const htmlEscape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const h=htmlEscape;
 const $=(sel,el=document)=>el.querySelector(sel);
-const formatTypes={knockout:'K.-o.-Cup · 8 Teams'};
+const formatTypes={knockout:'Direktes K.-o.',league:'Liga',league_ko:'Liga + K.-o.'};
 const getClub=id=>state.clubs.find(c=>c.id===id)||((state.me.club||{}).id===id?state.me.club:null);
 const clubName=id=>id?(getClub(id)?.name||'Unbekannter Verein'):'Noch offen';
-const badge=(id,large=false)=>{const c=getClub(id);if(!c)return `<span class="team-badge${large?' large':''}" style="background:#273952;color:#92abc7">?</span>`;let letters=(c.tag||c.name.split(/\s+/).slice(0,2).map(t=>t[0]).join('')).slice(0,3).toUpperCase();return `<span class="team-badge${large?' large':''}" style="background:${h(c.color)}">${h(letters)}</span>`};
+const badge=badgeTeamV2;
 const playable=m=>!!(m.home_id&&m.away_id);
 const scored=m=>m.home_score!==null&&m.away_score!==null;
-const canScore=m=>(state.me.admin||(state.me.club&&[m.home_id,m.away_id].includes(state.me.club.id)))&&playable(m);
-const miniStatus=()=>{let count=state.matches.filter(scored).length;return state.generated?count===state.matches.length?'ABGESCHLOSSEN':'CUP LÄUFT':state.cup.status==='anmeldung'?'ANMELDUNG OFFEN':'ANMELDUNG ZU'};
+const canScore=m=>playable(m)&&(state.me.admin||(state.me.club&&[m.home_id,m.away_id].includes(state.me.club.id)&&!scored(m)));
+const miniStatus=()=>!state.generated?'IN VORBEREITUNG':state.matches.filter(m=>m.home_id&&m.away_id).every(scored)?'ERGEBNISSE VOLLSTÄNDIG':'TURNIER LÄUFT';
 const activeClub=()=>!!(state.me.club&&state.clubs.some(c=>c.id===state.me.club.id));
 const iconButton=(action,text,klass='btn-ghost')=>`<button class="btn btn-sm ${klass}" data-action="${action}">${text}</button>`;
 function nav(){
@@ -108,3 +108,207 @@ if(path){await mutation(path,method,body,message);if(type==='admin-login')page='
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;renderModal()}});
 refresh();setInterval(()=>{if(!modal&&!busy&&document.visibilityState==='visible')refresh()},12000);
+/* Banana Cup Creator 2 — user interface upgrade, loaded after original app.js functions. */
+let fixtureLimitV2 = 48;
+const originalHeroV2 = hero;
+const formatNamesV2 = {knockout:'Direktes K.-o.',league:'Liga',league_ko:'Liga + K.-o.'};
+const modeNameV2 = () => formatNamesV2[state.cup.format] || 'Turnier';
+const capV2 = () => Number(state.cup.team_limit || 8);
+const isLeagueV2 = () => state.cup.format !== 'knockout';
+const hasBracketV2 = () => state.cup.format !== 'league' && !!state.cup.show_bracket;
+
+function settingsFieldsV2(cfg, locked=false) {
+  const max = Number(cfg.team_limit || 8), mode = cfg.format || 'knockout', qual = Number(cfg.qualifiers || 2);
+  const choices = [2,4,8,16,32,64].filter(n => n <= max);
+  return `<div class="field"><label>Cup-Name</label><input name="name" required minlength="3" maxlength="90" value="${h(cfg.name||'BANANA CUP')}" ${locked?'disabled':''}></div>
+  <div class="admin-options"><div class="field"><label>Wie viele Teams?</label><select name="team_limit" ${locked?'disabled':''}>${Array.from({length:63},(_,i)=>i+2).map(n=>`<option value="${n}" ${n===max?'selected':''}>${n} Teams</option>`).join('')}</select></div>
+  <div class="field"><label>Turnierform</label><select name="format" ${locked?'disabled':''}><option value="knockout" ${mode==='knockout'?'selected':''}>Direktes K.-o.-System</option><option value="league" ${mode==='league'?'selected':''}>Liga (Jeder gegen jeden)</option><option value="league_ko" ${mode==='league_ko'?'selected':''}>Liga + K.-o.-Phase</option></select></div></div>
+  <div class="field qualifier-field" ${mode!=='league_ko'?'hidden':''}><label>Qualifikation zur K.-o.-Phase</label><select name="qualifiers" ${locked?'disabled':''}>${choices.map(n=>`<option value="${n}" ${n===qual?'selected':''}>Top ${n} Teams</option>`).join('')}</select><small>Nach allen Ligaspielen ziehen die bestplatzierten Teams in die K.-o.-Runde ein.</small></div>
+  <label class="check-row bracket-switch" ${mode==='league'?'hidden':''}><input type="checkbox" name="show_bracket" ${cfg.show_bracket!==0&&cfg.show_bracket!==false?'checked':''} ${locked?'disabled':''}><span>Turnierbaum für Besucher anzeigen</span></label>
+  <label class="check-row return-switch" ${mode==='knockout'?'hidden':''}><input type="checkbox" name="double_round" ${cfg.double_round?'checked':''} ${locked?'disabled':''}><span>Hin- und Rückrunde</span></label>`;
+}
+function createTeamModalV2(){
+  return modalTemplate('Team hinzufügen',`<p class="modal-help">Nur Teamname und optional ein Logo. Das individuelle Resultatpasswort wird automatisch erstellt und einmal angezeigt.</p><form data-form="new-team"><div class="field"><label>Teamname *</label><input name="name" minlength="2" maxlength="55" required autofocus placeholder="z. B. Banana United"></div><div class="field"><label>Teamlogo (optional)</label><input name="logo_file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG oder WebP; wird automatisch verkleinert.</small></div><div class="field"><label>Teamfarbe</label><input name="color" type="color" value="#FFD400" style="height:48px;padding:6px"></div><div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button><button class="btn btn-yellow" type="submit">TEAM HINZUFÜGEN ↗</button></div></form>`);
+}
+function editTeamModalV2(c){
+  if(!c)return '';
+  return modalTemplate('Team bearbeiten',`<div class="team-info-modal">${badge(c.id,true)}<b>${h(c.name)}</b></div><form data-form="edit-team" data-id="${c.id}"><div class="field"><label>Teamname</label><input name="name" required minlength="2" maxlength="55" value="${h(c.name)}"></div><div class="field"><label>Logo ändern</label><input name="logo_file" type="file" accept="image/png,image/jpeg,image/webp"></div><label class="check-row"><input type="checkbox" name="remove_logo"><span>Aktuelles Logo entfernen</span></label><div class="field"><label>Teamfarbe</label><input name="color" type="color" value="${h(c.color||'#FFD400')}" style="height:48px;padding:6px"></div><div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button><button class="btn btn-yellow" type="submit">SPEICHERN</button></div></form>`);
+}
+function resetTeamPasswordModalV2(c){
+  if(!c)return '';
+  return modalTemplate('Resultatpasswort vergeben',`<p class="modal-help">Neues Passwort für <strong>${h(c.name)}</strong>. Das bisherige Passwort und alle aktiven Team-Logins werden ungültig.</p><form data-form="reset-pass" data-id="${c.id}"><div class="field"><label>Passwort (optional)</label><input name="password" minlength="6" maxlength="128" placeholder="Leer lassen = sicheres Passwort generieren"><small>Wird nur direkt nach dem Erstellen angezeigt.</small></div><button class="btn btn-yellow" type="submit">NEUES PASSWORT ERSTELLEN ↗</button></form>`);
+}
+function teamCredentialsModalV2(){
+  const name = modal?.teamName || 'Team', password = modal?.password || '';
+  return modalTemplate('Team-Zugang bereit',`<p class="modal-help"><strong>${h(name)}</strong> kann mit diesen Daten ausschliesslich eigene offene Resultate melden. <strong>Das Passwort wird nur jetzt angezeigt!</strong></p><div class="field"><label>Teamname</label><input readonly value="${h(name)}"></div><div class="field"><label>Resultatpasswort</label><input readonly id="team-password-created" value="${h(password)}"></div><div class="modal-footer"><button class="btn btn-yellow" data-action="copy-team-password">ZUGANGSDATEN KOPIEREN ↗</button><button class="btn btn-outline" data-action="close-modal">FERTIG</button></div><div class="notice">Nicht mit dem allgemeinen Website-Passwort verwechseln. Die Team-Zugangsdaten sind nur für die Ergebnisübermittlung.</div>`);
+}
+function badgeTeamV2(id, large=false){
+  const c=getClub(id);
+  if(!c)return `<span class="team-badge${large?' large':''}" style="background:#273952;color:#92abc7">?</span>`;
+  if(c.logo&&/^data:image\/(png|jpeg|webp);base64,/i.test(c.logo))return `<span class="team-badge has-logo${large?' large':''}"><img src="${h(c.logo)}" alt="" loading="lazy"></span>`;
+  const letters=(c.tag||c.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('')).slice(0,3).toUpperCase();
+  return `<span class="team-badge${large?' large':''}" style="background:${h(c.color||'#FFD400')}">${h(letters)}</span>`;
+}
+nav=function(){
+  const tabs=[['overview','HOME'],['fixtures','SPIELPLAN'],...(isLeagueV2()?[['tables','TABELLE']]:[]),...(hasBracketV2()?[['bracket','TURNIERBAUM']]:[]),['clubs','TEAMS']];
+  if(state.me.admin)tabs.push(['admin','VERWALTUNG']);
+  return `<header class="top"><div class="shell top-inner"><a class="brand" href="#" data-action="nav" data-page="overview"><img class="brand-logo" src="/static/banana-cup-crest-mini.webp" alt="Banana Cup Wappen"><div><div class="brand-name">BANANA <span>CUP</span></div><span class="brand-sub">BY BANANA UNITED <em>·</em> EA FC</span></div></a><nav class="nav">${tabs.map(([p,t])=>`<button class="nav-btn ${page===p?'active':''}" data-action="nav" data-page="${p}">${t}</button>`).join('')}</nav><div class="top-actions">${state.me.admin?`<button class="btn btn-yellow btn-sm" data-action="nav" data-page="admin">ADMIN</button><button class="btn btn-ghost btn-sm" data-action="logout">LOGOUT</button>`:state.me.club?`<span class="top-team">${h(state.me.club.name)}</span><button class="btn btn-ghost btn-sm" data-action="logout">LOGOUT</button>`:`<button class="btn btn-outline btn-sm" data-action="login">RESULTAT MELDEN</button><button class="btn btn-ghost btn-sm" data-action="admin-login">ADMIN</button>`}</div></div></header>`;
+};
+hero=function(){
+  let out=originalHeroV2(),mode=modeNameV2(),cap=capV2();
+  out=out.replace('Acht Teams. Ein K.-o.-System. Ein Sieger. Alle Begegnungen, Ergebnisse und der Weg ins Finale an einem Ort.',`${cap} Teams. ${mode}. Alle Begegnungen, Resultate und der aktuelle Stand auf einer einzigen Seite.`);
+  out=out.replace(/08 TEAMS/g,cap+' TEAMS').replace(/8 TEAMS/g,cap+' TEAMS').replace('K.-O.-SYSTEM',mode.toUpperCase()).replace('VIERTEL · HALB · FINALE','FLEXIBLER TURNIERMODUS');
+  if(!hasBracketV2())out=out.replace('data-page="bracket"','data-page="'+(isLeagueV2()?'tables':'fixtures')+'"').replace('TURNIERBAUM',''+(isLeagueV2()?'TABELLE':'SPIELPLAN'));
+  return out;
+};
+summaryStats=function(){
+  const games=state.matches;
+  return `<div class="stats"><div class="stat"><span>Teams / Plätze</span><b>${state.clubs.length} <small>/ ${capV2()}</small></b></div><div class="stat"><span>Spiele</span><b>${games.length}</b></div><div class="stat"><span>Resultate</span><b>${games.filter(scored).length}</b></div><div class="stat"><span>Turniermodus</span><b class="stat-mode">${h(modeNameV2())}</b></div></div>`;
+};
+overview=function(){
+  const next=state.matches.filter(m=>!scored(m)&&playable(m)).slice(0,4),last=state.matches.filter(scored).slice(-4).reverse();
+  return `${hero()}${summaryStats()}${bracketBoard(true)}<section class="section">${sectionHead('02 / MATCHCENTER','SPIELPLAN & RESULTATE',`<button class="section-link" data-action="nav" data-page="fixtures">ALLE SPIELE ↗</button>`)}<div class="two-col"><div class="stack">${matchesPanel('NÄCHSTE SPIELE',next,true)}${last.length?matchesPanel('LETZTE ERGEBNISSE',last):''}</div><div class="stack"><div class="panel info-panel"><div class="panel-title"><h3>SO EINFACH GEHT ES</h3><span class="panel-tag">FAIR PLAY</span></div><div class="info-steps"><div><b>01</b><span>Admin legt bis zu ${capV2()} Teams mit Namen und Logo an.</span></div><div><b>02</b><span>Das gewünschte Turnierformat wird automatisch generiert.</span></div><div><b>03</b><span>Teams melden mit ihrem persönlichen Passwort eigene Resultate.</span></div><div><b>04</b><span>Die Ergebnisse und Tabellen aktualisieren sich automatisch.</span></div></div></div><div class="notice"><strong>TEAMS:</strong> Keine Spielerprofile, keine Registrierung, keine Bearbeitungsrechte. Nur Resultate eigener Spiele melden.</div></div></div></section>`;
+};
+fixture=function(){
+  const games=state.matches,filters=[['alle','Alle'],['offen','Offen'],['gespielt','Gespielt'],...(games.some(x=>x.stage==='league')?[['league','Liga']]:[]),...(games.some(x=>x.stage==='ko')?[['ko','K.-o.']]:[])];
+  const filtered=games.filter(m=>filter==='offen'?!scored(m):filter==='gespielt'?scored(m):filter==='league'||filter==='ko'?m.stage===filter:true),visible=filtered.slice(0,fixtureLimitV2),grouped={};
+  for(const m of visible){const key=m.stage==='ko'?m.label+' · Runde '+m.round_no:'Spieltag '+m.round_no;(grouped[key]??=[]).push(m)}
+  return `<section class="section">${sectionHead('02 / MATCHCENTER','SPIELPLAN & RESULTATE',`<span class="pill">${games.length} SPIELE</span>`)}<div class="notice"><strong>OFFIZIELLE RESULTATE:</strong> Teams können mit ihrem Passwort das eigene offene Resultat einreichen. Änderungen danach nur durch den Admin.</div><div class="filter-row">${filters.map(([id,t])=>`<button class="filter ${filter===id?'active':''}" data-action="filter" data-id="${id}">${t}</button>`).join('')}</div>${Object.keys(grouped).length?Object.entries(grouped).map(([label,rows])=>`<div class="group-header"><span>${h(label)}</span><span class="group-tag">${rows.length} SPIELE</span></div>${matchesPanel(label,rows)}`).join(''):`<div class="panel">${noData('Noch keine Spiele','Der Admin erstellt den Spielplan nach dem Hinzufügen aller Teams.')}</div>`}${filtered.length>visible.length?`<div class="more-wrap"><button class="btn btn-outline" data-action="more-matches">MEHR SPIELE ANZEIGEN (${visible.length}/${filtered.length}) ↗</button></div>`:''}</section>`;
+};
+tablesPage=function(){
+  const entries=Object.entries(state.tables);
+  return `<section class="section">${sectionHead('03 / DIE WERTUNG','LIGATABELLE')}<div class="notice"><strong>Wertung:</strong> Sieg 3 Punkte, Unentschieden 1 Punkt. Bei Gleichstand zählen Tordifferenz, Tore, dann der Teamname. ${state.cup.format==='league_ko'?`Die Top ${state.cup.qualifiers} erreichen die K.-o.-Phase.`:''}</div><div class="section">${entries.length?entries.map(([name,rows])=>standingsPanel(name,rows,state.cup.format==='league_ko'?state.cup.qualifiers:0)).join(''):`<div class="panel">${noData('Noch keine Tabelle','Wähle einen Ligamodus und generiere den Spielplan.')}</div>`}</div></section>`;
+};
+function koTitleV2(r,total){return ({0:'Finale',1:'Halbfinale',2:'Viertelfinale',3:'Achtelfinale',4:'Sechzehntelfinale',5:'Zweiunddreissigstelfinale'})[total-r]||'K.-o.-Runde'}
+bracketBoard=function(compact=false){
+  if(!hasBracketV2())return '';
+  const count=Number(state.cup.format==='league_ko'&&state.matches.some(m=>m.stage==='ko')?state.cup.qualifiers:capV2()),size=2**Math.ceil(Math.log2(Math.max(2,count))),rounds=Math.log2(size),ko=state.matches.filter(m=>m.stage==='ko'),byRound=new Map();
+  for(const m of ko){const a=byRound.get(m.round_no)||[];a.push(m);byRound.set(m.round_no,a)}
+  for(const rows of byRound.values())rows.sort((a,b)=>a.slot-b.slot);
+  if(compact&&size>16)return `<section class="bracket-section bracket-home">${sectionHead('ROAD TO THE FINAL','TURNIERBAUM')}<div class="big-bracket-preview"><span>🏆</span><div><strong>${size}ER K.-O.-BAUM</strong><p>${rounds} Runden · ${size-1} Partien · ein Sieger</p></div><button class="btn btn-yellow" data-action="nav" data-page="bracket">BAUM ANSEHEN ↗</button></div></section>`;
+  const columns=Array.from({length:rounds},(_,index)=>{
+    const r=index+1,num=size/2**r,ms=byRound.get(r)||[];
+    return `<div class="bracket-stage"><div class="bracket-stage-heading"><span>${koTitleV2(r,rounds).toUpperCase()}</span><small>${num} SPIELE</small></div><div class="bracket-stage-matches">${Array.from({length:num},(_,i)=>{
+      const m=ms[i],line=side=>{const id=m?.[side+'_id'],bye=m&&r===1&&m.winner_id&&((side==='home'&&!m.home_id)||(side==='away'&&!m.away_id));const name=id?clubName(id):bye?'FREILOS':r===1?'TEAM '+(i*2+(side==='away'?2:1)):'SIEGER RUNDE '+(r-1);return `<div class="bracket-team ${id&&m?.winner_id===id?'winner':''}">${id?badge(id):'<span class="bracket-shield">♢</span>'}<span class="bracket-team-name">${h(name)}</span><span class="bracket-score">${m&&scored(m)?m[side+'_score']:'–'}</span></div>`};
+      return `<div class="bracket-match ${m&&scored(m)?'done':''}"><div class="bracket-match-label">SPIEL ${i+1}</div>${line('home')}${line('away')}${m&&canScore(m)?`<button class="bracket-edit" data-action="score" data-id="${m.id}">RESULTAT MELDEN ↗</button>`:''}</div>`;
+    }).join('')}</div></div>`;
+  }).join('');
+  const final=byRound.get(rounds)?.[0],champion=final?.winner_id?clubName(final.winner_id):'BANANA CUP';
+  return `<section class="bracket-section ${compact?'bracket-home':''}">${sectionHead('DER WEG ZUM TITEL','TURNIERBAUM',`<span class="pill">${h(miniStatus())}</span>`)}<div class="bracket-board"><div class="board-topline"><span>⚡ ROAD TO THE FINAL</span><span>${size} TEAMS · ${rounds} RUNDEN</span></div><div class="bracket-scroll"><div class="bracket-track" style="--rounds:${rounds};--first:${size/2}">${columns}</div></div><div class="bracket-champion"><span class="champion-icon">🏆</span><div><small>${final?.winner_id?'UNSER CHAMPION':'DAS GROSSE ZIEL'}</small><strong>${h(champion)}</strong></div></div></div>${!ko.length?`<div class="bracket-notice"><span class="notice-icon">★</span><span>${state.clubs.length}/${capV2()} Teams erfasst. ${state.cup.format==='league_ko'?'Nach allen Ligaspielen startet die K.-o.-Phase.':'Der Spielplan wird durch die Turnierleitung erstellt.'}</span></div>`:''}</section>`;
+};
+bracketPage=function(){return hasBracketV2()?bracketBoard(false)+`<section class="section"><div class="notice"><strong>RESULTATE:</strong> Sieger rücken automatisch in die nächste Runde vor. Nach einer Ergebnisübermittlung darf nur die Turnierleitung korrigieren.</div></section>`:fixture()};
+clubsPage=function(){return `<section class="section">${sectionHead('DIE TEAMS','TEILNEHMER',`<span class="pill">${state.clubs.length}/${capV2()}</span>`)}<div class="clubs-grid">${state.clubs.map(c=>`<div class="club-card" style="--accent:${h(c.color||'#FFD400')}"><div class="club-top">${badge(c.id,true)}<div><h3>${h(c.name)}</h3><p>OFFIZIELLES CUP-TEAM</p></div></div><div class="club-bottom"><span>EA FC / PRO CLUBS</span>${state.me.admin?`<button class="section-link" data-action="edit-team" data-id="${c.id}">BEARBEITEN ↗</button>`:''}</div></div>`).join('')||`<div class="panel">${noData('Noch keine Teams','Die Turnierleitung fügt die Teams mit Name und Logo hinzu.')}</div>`}</div></section>`};
+adminPage=function(){
+  if(!state.me.admin)return overview();const cfg=state.cup,count=state.clubs.length,generated=state.generated;
+  return `<section class="section">${sectionHead('TURNIERLEITUNG','TURNIER ERSTELLEN',`<span class="pill">${count}/${capV2()} TEAMS</span>`)}<div class="admin-grid">
+  <div class="panel admin-control"><h3>01 · TURNIER EINSTELLEN</h3><p>Teamzahl, Modus, optionale K.-o.-Phase und sichtbaren Turnierbaum auswählen.</p><form data-form="cup">${settingsFieldsV2(cfg,generated)}<div class="modal-footer"><button class="btn btn-yellow" type="submit" ${generated?'disabled':''}>EINSTELLUNGEN SPEICHERN</button></div></form>${generated?'<div class="helper">Um den Modus zu ändern, starte einen neuen Cup.</div>':''}</div>
+  <div class="panel admin-control"><h3>02 · TEAMS HINZUFÜGEN</h3><p>Teamname und Logo reichen. Resultatpasswort wird automatisch einmalig angezeigt.</p><div class="notice"><strong>${count}/${capV2()} TEAMS</strong> · ${capV2()-count} Plätze frei</div><div class="admin-quick-actions"><button class="btn btn-yellow" data-action="add-team" ${generated||count>=capV2()?'disabled':''}>+ TEAM HINZUFÜGEN</button><button class="btn btn-outline" data-action="manage-clubs">ALLE TEAMS ↗</button></div></div>
+  <div class="panel admin-control wide"><h3>03 · SPIELPLAN STARTEN</h3><p>${h(modeNameV2())} · ${capV2()} Teams${cfg.format==='league_ko'?` · Top ${cfg.qualifiers} qualifizieren sich fürs K.-o.`:''}</p><div class="admin-quick-actions">${!generated?`<button class="btn btn-yellow" data-action="generate" ${count!==capV2()?'disabled':''}>SPIELPLAN GENERIEREN ↗</button>`:'<span class="success-msg">✓ Spielplan wurde erstellt.</span>'}${state.can_start_ko?`<button class="btn btn-yellow" data-action="start-ko">K.-O.-PHASE STARTEN ↗</button>`:''}</div>${count!==capV2()&&!generated?`<p class="helper">Noch ${capV2()-count} Teams hinzufügen, um starten zu können.</p>`:''}</div>
+  <div class="panel admin-control wide"><h3>TEAMS & PASSWÖRTER</h3>${state.clubs.map(c=>`<div class="admin-player team-manage-row"><div class="team-row-name">${badge(c.id)}<b>${h(c.name)}</b></div><div class="team-row-actions"><button class="btn btn-sm btn-ghost" data-action="edit-team" data-id="${c.id}">NAME / LOGO</button><button class="btn btn-sm btn-outline" data-action="reset-pass" data-id="${c.id}">PASSWORT</button><button class="btn btn-sm btn-ghost" data-action="delete-team" data-id="${c.id}" ${generated?'disabled':''}>ENTFERNEN</button></div></div>`).join('')||'<p class="helper">Noch keine Teams erfasst.</p>'}</div>
+  <div class="panel admin-control wide"><h3>SPIELTERMINE (OPTIONAL)</h3>${state.matches.slice(0,8).map(m=>`<div class="admin-player"><div><strong>${h(clubName(m.home_id))} – ${h(clubName(m.away_id))}</strong><small>${h(m.label)} · ${h(m.kickoff||'Termin offen')}</small></div><button class="btn btn-sm btn-ghost" data-action="kickoff" data-id="${m.id}">TERMIN</button></div>`).join('')||'<p class="helper">Noch kein Spielplan.</p>'}</div>
+  <div class="panel admin-control wide danger"><h3>NEUEN CUP BEGINNEN</h3><p>Spiele und Resultate werden gelöscht. Teams und ihre Resultatpasswörter bleiben erhalten.</p><button class="btn btn-red" data-action="new-cup">NEUEN CUP STARTEN</button></div></div></section>`;
+};
+authForm=function(type){
+  if(type==='login')return modalTemplate('Resultat melden',`<p class="modal-help">Melde dich mit deinem Teamnamen und dem von der Turnierleitung zugeteilten Passwort an. Du kannst nur eigene, noch offene Resultate melden.</p><form data-form="login"><div class="field"><label>Teamname</label><input name="name" required autocomplete="username" placeholder="Dein Team"></div><div class="field"><label>Resultatpasswort</label><input name="password" type="password" required autocomplete="current-password"></div><button class="btn btn-yellow" type="submit">ZUM MATCHCENTER ↗</button></form><p class="helper"><button class="section-link" data-action="admin-login">Admin-Zugang</button></p>`);
+  return modalTemplate('Turnierleitung',`<p class="modal-help">Vollzugriff nur für den Admin. Teams haben keine Verwaltungsrechte.</p><form data-form="admin-login"><div class="field"><label>Admin-Passwort</label><input name="password" type="password" required autocomplete="current-password"></div><button class="btn btn-yellow" type="submit">ADMIN-BEREICH ÖFFNEN ↗</button></form><p class="helper"><button class="section-link" data-action="login">← Zum Team-Login</button></p>`);
+};
+scoreForm=function(m){
+  if(!m)return '';
+  const tied=scored(m)&&m.home_score===m.away_score,ko=m.stage==='ko',admin=state.me.admin;
+  return modalTemplate('Resultat melden',`<p class="modal-help">${h(m.label||'Spiel')}. ${admin?'Gemeldete Resultate kannst du korrigieren.':'Deine Meldung ist verbindlich und kann nur durch die Turnierleitung korrigiert werden.'}</p><form data-form="score" data-id="${m.id}"><div class="modal-split"><div class="field"><label>${h(clubName(m.home_id))}</label><input type="number" min="0" max="99" inputmode="numeric" name="home_score" required value="${m.home_score??''}"></div><div class="modal-vs">:</div><div class="field"><label>${h(clubName(m.away_id))}</label><input type="number" min="0" max="99" inputmode="numeric" name="away_score" required value="${m.away_score??''}"></div></div>${ko?`<div class="field"><label>Sieger nach Penaltyschiessen (bei Remis)</label><select name="winner_id"><option value="">Kein Penaltyschiessen</option><option value="${m.home_id}" ${tied&&m.winner_id===m.home_id?'selected':''}>${h(clubName(m.home_id))}</option><option value="${m.away_id}" ${tied&&m.winner_id===m.away_id?'selected':''}>${h(clubName(m.away_id))}</option></select></div>`:''}<div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button>${admin&&scored(m)?`<button class="btn btn-red" data-action="clear-score" data-id="${m.id}" type="button">LÖSCHEN</button>`:''}<button class="btn btn-yellow" type="submit">RESULTAT BESTÄTIGEN</button></div></form>`);
+};
+clubModal=function(c){return c?modalTemplate(h(c.name),`<div class="team-info-modal">${badge(c.id,true)}<div><strong>OFFIZIELLES TEAM</strong><p>Kein Spielerkader erforderlich.</p></div></div>${state.me.admin?`<button class="btn btn-yellow" data-action="edit-team" data-id="${c.id}">BEARBEITEN ↗</button>`:''}`):''};
+resetModal=function(){return modalTemplate('Neuen Cup starten',`<p class="modal-help">Alle bisherigen Matches, Resultate und Tabellen werden gelöscht. Die erfassten Teams und ihre Passwörter bleiben bestehen.</p><form data-form="reset">${settingsFieldsV2(state.cup)}<div class="field"><label>Zur Bestätigung genau NEUER CUP eintippen</label><input name="confirm" required placeholder="NEUER CUP" autocomplete="off"></div><div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button><button class="btn btn-red" type="submit">NEUEN CUP STARTEN</button></div></form>`,true,'ACHTUNG / WIRD GELÖSCHT')};
+renderModal=function(){
+  if(!modal){modalRoot.innerHTML='';document.body.style.overflow='';return}document.body.style.overflow='hidden';
+  let content='';
+  if(['login','admin-login'].includes(modal.kind))content=authForm(modal.kind);
+  else if(modal.kind==='score')content=scoreForm(state.matches.find(m=>m.id===modal.id));
+  else if(modal.kind==='club')content=clubModal(getClub(modal.id));
+  else if(modal.kind==='kickoff')content=kickoffModal(state.matches.find(m=>m.id===modal.id));
+  else if(modal.kind==='reset')content=resetModal();
+  else if(modal.kind==='create-team')content=createTeamModalV2();
+  else if(modal.kind==='edit-team')content=editTeamModalV2(getClub(modal.id));
+  else if(modal.kind==='reset-pass')content=resetTeamPasswordModalV2(getClub(modal.id));
+  else if(modal.kind==='credentials')content=teamCredentialsModalV2();
+  else if(modal.kind==='manage-clubs')content=modalTemplate('Alle Teams',`<p class="modal-help">${state.clubs.length}/${capV2()} Teams erfasst.</p>${state.clubs.map(c=>`<div class="admin-player team-manage-row"><div class="team-row-name">${badge(c.id)}<b>${h(c.name)}</b></div><div class="team-row-actions"><button class="btn btn-sm btn-ghost" data-action="edit-team" data-id="${c.id}">BEARBEITEN</button><button class="btn btn-sm btn-outline" data-action="reset-pass" data-id="${c.id}">PASSWORT</button></div></div>`).join('')}<div class="modal-footer"><button class="btn btn-yellow" data-action="add-team" ${state.generated||state.clubs.length>=capV2()?'disabled':''}>+ TEAM</button></div>`,true);
+  modalRoot.innerHTML=content;
+};
+render=function(){
+  if(!state)return;
+  if(page==='bracket'&&!hasBracketV2())page='fixtures';
+  if(page==='tables'&&!isLeagueV2())page='overview';
+  if(page==='admin'&&!state.me.admin)page='overview';
+  const routes={overview,fixtures:fixture,tables:tablesPage,bracket:bracketPage,clubs:clubsPage,admin:adminPage};
+  root.innerHTML=nav()+`<main class="shell">${(routes[page]||overview)()}${footer()}</main>`;renderModal();
+};
+async function logoDataV2(file){
+  if(!file||!file.size)return undefined;
+  if(file.size>4*1024*1024)throw Error('Bitte eine Logodatei unter 4 MB auswählen.');
+  if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Nur PNG, JPG oder WebP erlaubt.');
+  const picture=await createImageBitmap(file),scale=Math.min(1,160/Math.max(picture.width,picture.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(picture.width*scale));canvas.height=Math.max(1,Math.round(picture.height*scale));
+  canvas.getContext('2d').drawImage(picture,0,0,canvas.width,canvas.height);if(picture.close)picture.close();
+  const data=canvas.toDataURL('image/webp',.76);if(data.length>95000)throw Error('Logo ist zu gross. Bitte kleineres Bild verwenden.');return data;
+}
+function readSettingsV2(f){
+  const fd=new FormData(f),mode=String(fd.get('format'));
+  return {name:String(fd.get('name')||'').trim(),team_limit:Number(fd.get('team_limit')),format:mode,qualifiers:Number(fd.get('qualifiers')||2),show_bracket:mode!=='league'&&fd.has('show_bracket'),double_round:mode!=='knockout'&&fd.has('double_round')};
+}
+document.addEventListener('click',async e=>{
+  const node=e.target.closest('[data-action]');if(!node)return;
+  const action=node.dataset.action,id=Number(node.dataset.id);
+  if(!['add-team','edit-team','reset-pass','delete-team','copy-team-password','generate','start-ko','manage-clubs','more-matches'].includes(action))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(action==='add-team'){openModal('create-team');return}
+  if(action==='edit-team'){openModal('edit-team',id);return}
+  if(action==='reset-pass'){openModal('reset-pass',id);return}
+  if(action==='manage-clubs'){openModal('manage-clubs');return}
+  if(action==='more-matches'){fixtureLimitV2+=48;render();return}
+  if(action==='copy-team-password'){
+    const info=modal?.teamName+'\nResultatpasswort: '+modal?.password;
+    try{await navigator.clipboard.writeText(info);toast('Zugangsdaten kopiert.')}catch{document.getElementById('team-password-created')?.select();toast('Passwort bitte kopieren.')}return;
+  }
+  if(action==='delete-team'){
+    const c=getClub(id);if(state.generated){toast('Nach dem Turnierstart können keine Teams entfernt werden.',true);return}
+    if(!confirm(`Team ${c?.name||id} wirklich entfernen?`))return;
+    await mutation('/admin/teams/'+id,'DELETE',null,'Team entfernt.');return;
+  }
+  if(action==='generate'){
+    if(state.clubs.length!==capV2()){toast(`Bitte zuerst ${capV2()} Teams erfassen.`,true);return}
+    if(!confirm(`Spielplan für ${capV2()} Teams (${modeNameV2()}) generieren?`))return;
+    await mutation('/admin/generate','POST',null,'Spielplan erstellt.');page=hasBracketV2()?'bracket':'fixtures';render();return;
+  }
+  if(action==='start-ko'){
+    if(!confirm(`Top ${state.cup.qualifiers} Teams für den K.-o.-Baum übernehmen?`))return;
+    await mutation('/admin/ko/start','POST',null,'K.-o.-Phase gestartet.');page=hasBracketV2()?'bracket':'fixtures';render();return;
+  }
+},true);
+document.addEventListener('submit',async e=>{
+  const f=e.target.closest('form[data-form]');if(!f)return;
+  const type=f.dataset.form;
+  if(!['cup','reset','new-team','edit-team','reset-pass'].includes(type))return;
+  e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;
+  try{
+    if(type==='cup'||type==='reset'){
+      const body=readSettingsV2(f);
+      if(type==='reset'){body.confirm=new FormData(f).get('confirm');if(body.confirm!=='NEUER CUP')throw Error('Bestätigung NEUER CUP fehlt.');}
+      await request(type==='cup'?'/admin/cup':'/admin/reset','POST',body);modal=null;await refresh();toast(type==='cup'?'Cup-Einstellungen gespeichert.':'Neuer Cup erstellt, Teams bleiben bestehen.');
+    }else if(type==='new-team'){
+      const data=new FormData(f),name=String(data.get('name')||'').trim(),color=String(data.get('color')||'#FFD400'),logo=await logoDataV2(data.get('logo_file'));
+      const answer=await request('/admin/teams','POST',{name,color,logo:logo||''});await refresh();modal={kind:'credentials',teamName:name,password:answer.result_password};renderModal();toast('Team hinzugefügt.');
+    }else if(type==='edit-team'){
+      const data=new FormData(f),id=Number(f.dataset.id),name=String(data.get('name')||'').trim(),color=String(data.get('color')||'#FFD400');let logo=await logoDataV2(data.get('logo_file'));
+      if(logo===undefined&&data.has('remove_logo'))logo='';await request('/admin/teams/'+id,'PATCH',{name,color,...(logo!==undefined?{logo}:{})});modal=null;await refresh();toast('Team gespeichert.');
+    }else if(type==='reset-pass'){
+      const id=Number(f.dataset.id),c=getClub(id),password=String(new FormData(f).get('password')||'');
+      const answer=await request('/admin/clubs/'+id+'/password','POST',{password});await refresh();modal={kind:'credentials',teamName:c.name,password:answer.result_password};renderModal();toast('Passwort aktualisiert.');
+    }
+  }catch(ex){toast(ex.message||'Aktion fehlgeschlagen.',true)}finally{busy=false}
+},true);
+document.addEventListener('change',e=>{
+  const el=e.target.closest('select[name="format"],select[name="team_limit"]');if(!el)return;
+  const f=el.closest('form'),mode=f.querySelector('[name="format"]')?.value,limit=Number(f.querySelector('[name="team_limit"]')?.value||8),q=f.querySelector('[name="qualifiers"]');
+  if(q){const before=Number(q.value),opts=[2,4,8,16,32,64].filter(n=>n<=limit);q.innerHTML=opts.map(n=>`<option value="${n}">Top ${n} Teams</option>`).join('');q.value=String(opts.includes(before)?before:opts[opts.length-1]);f.querySelector('.qualifier-field').hidden=mode!=='league_ko';}
+  f.querySelector('.bracket-switch').hidden=mode==='league';f.querySelector('.return-switch').hidden=mode==='knockout';
+});
