@@ -173,7 +173,7 @@ async function bracket(c,teams){
       else{feedHome=prev[slot*2];feedAway=prev[slot*2+1]}
       const offset=args.length;
       args.push(r,slot+1,home,away,winner,feedHome,feedAway,koLabel(r,rounds));
-      valueGroups.push('('+Array.from({length:8},(_,i)=>'
+      valueGroups.push('('+Array.from({length:8},(_,i)=>'$'+(offset+i+1)+(i===7?'::text':'::integer')).join(',')+')');
     }
     const rows=await q(c,"INSERT INTO matches(stage,round_no,slot,home_id,away_id,winner_id,feeder_home,feeder_away,label) SELECT 'ko',x.* FROM (VALUES "+valueGroups.join(',')+") AS x(round_no,slot,home_id,away_id,winner_id,feeder_home,feeder_away,label) RETURNING id,slot",args);
     prev=rows.sort((a,b)=>a.slot-b.slot).map(x=>x.id);
