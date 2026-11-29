@@ -312,3 +312,22 @@ document.addEventListener('change',e=>{
   if(q){const before=Number(q.value),opts=[2,4,8,16,32,64].filter(n=>n<=limit);q.innerHTML=opts.map(n=>`<option value="${n}">Top ${n} Teams</option>`).join('');q.value=String(opts.includes(before)?before:opts[opts.length-1]);f.querySelector('.qualifier-field').hidden=mode!=='league_ko';}
   f.querySelector('.bracket-switch').hidden=mode==='league';f.querySelector('.return-switch').hidden=mode==='knockout';
 });
+
+
+/* PCM official media partner — deliberately understated to keep focus on the Cup. */
+function pcmMediaPartnerSection(){
+ return `<section class="pcm-partner" aria-label="Offizieller Medienpartner">
+ <a class="pcm-partner-link" href="https://www.instagram.com/proclubsmagazine/" target="_blank" rel="noopener noreferrer" aria-label="PCM – Pro Clubs Magazine auf Instagram öffnen">
+  <img class="pcm-partner-logo" src="/static/pcm-official-media-partner.png" alt="PCM – Pro Clubs Magazine" width="70" height="70" loading="lazy">
+  <span class="pcm-partner-info"><span class="pcm-partner-overline">OFFIZIELLER MEDIENPARTNER</span><strong>PCM <span>– Pro Clubs Magazine</span></strong></span>
+  <span class="pcm-partner-arrow" aria-hidden="true">↗</span>
+ </a></section>`;
+}
+const originalOverviewWithPartner=overview;
+overview=function(){return originalOverviewWithPartner()+pcmMediaPartnerSection()};
+const originalFooterWithPartner=footer;
+footer=function(){
+ const base=originalFooterWithPartner();
+ return base.replace('</footer>',`<a class="pcm-footer-link" href="https://www.instagram.com/proclubsmagazine/" target="_blank" rel="noopener noreferrer" aria-label="Offizieller Medienpartner: PCM – Pro Clubs Magazine">
+ <img src="/static/pcm-official-media-partner.png" alt="" width="28" height="28" loading="lazy"><span>Offizieller Medienpartner: <b>PCM</b></span></a></footer>`);
+};
