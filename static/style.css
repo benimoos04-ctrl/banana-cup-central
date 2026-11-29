@@ -118,3 +118,40 @@ input,select,textarea{background:#08162b;border:1px solid #365788;color:#fff;bor
  .nav-btn{padding:9px 10px;font-size:9px}
  .bracket-scroll:after{content:'← SEITLICH WISCHEN →';display:block;width:max-content;color:#7395d0;font-size:9px;letter-spacing:.12em;font-weight:800;padding:5px 2px 0}
 }
+
+/* Banana Cup Creator 2: retains the original Banana Cup branding. */
+.team-badge.has-logo{background:transparent!important;color:inherit!important;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #ffffff25;border-radius:7px;flex-shrink:0}
+.team-badge.has-logo img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block}
+.admin-options{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.check-row{display:flex;align-items:center;gap:12px;padding:12px 0;color:#d7e5fa;font-size:13px;font-weight:700;cursor:pointer}
+.check-row input[type=checkbox]{width:17px;height:17px;accent-color:#ffda00;flex-shrink:0}
+.admin-quick-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:17px}
+.admin-quick-actions .btn{max-width:100%}
+.team-manage-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.team-row-name{display:flex;gap:11px;align-items:center;min-width:0}
+.team-row-name b{overflow-wrap:anywhere}
+.team-row-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.team-info-modal{display:flex;align-items:center;gap:16px;padding:16px 0 22px}
+.team-info-modal b{font-size:19px}
+.team-info-modal p{font-size:12px;color:#a4b7d1;margin:6px 0}
+.top-team{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#ffdc08;font-size:11px}
+.stats .stat b small{font-size:15px;opacity:.55;vertical-align:baseline}
+.stats .stat .stat-mode{font-size:16px;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.more-wrap{display:flex;justify-content:center;padding:32px 8px}
+.big-bracket-preview{background:linear-gradient(115deg,#07182c,#102a51 72%,#06101d);border:1px solid #ffdb00;border-radius:12px;padding:30px;display:flex;align-items:center;gap:23px;box-shadow:0 0 20px #ffd4001c}
+.big-bracket-preview>span{font-size:55px;flex-shrink:0}
+.big-bracket-preview>div{flex:1}
+.big-bracket-preview strong{font:italic 900 28px Impact,'Arial Narrow',Arial,sans-serif;color:white}
+.big-bracket-preview p{font-size:12px;letter-spacing:.04em;color:#b1c6e4}
+.bracket-scroll{overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
+.bracket-track{display:flex!important;gap:14px!important;align-items:stretch!important;width:max-content!important;min-width:100%!important}
+.bracket-stage{width:226px!important;min-width:226px!important;display:flex!important;flex-direction:column!important}
+.bracket-stage-matches{flex:1!important;display:flex!important;flex-direction:column!important;justify-content:space-around!important;gap:14px!important;min-height:max(390px,calc(var(--first,4) * 109px))!important}
+.bracket-match{min-height:95px!important;flex-shrink:0}
+.bracket-team{display:flex;align-items:center;gap:6px}
+.bracket-team .team-badge{width:23px;height:23px;min-width:23px;font-size:10px;border-radius:4px;line-height:1}
+.bracket-team-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+bracket-section{min-width:0}
+[hidden]{display:none!important}
+@media(max-width:800px){.admin-options{grid-template-columns:1fr}.team-row-actions .btn{font-size:10px;padding:9px}.bracket-stage{width:185px!important;min-width:185px!important}.big-bracket-preview{padding:18px;gap:15px}.big-bracket-preview>span{font-size:38px}.big-bracket-preview strong{font-size:21px}.big-bracket-preview .btn{font-size:10px;padding:10px}}
+@media(max-width:480px){.team-manage-row{align-items:flex-start}.team-row-actions{width:100%;justify-content:flex-start}.top-team{display:none}.stats .stat .stat-mode{font-size:13px}}
