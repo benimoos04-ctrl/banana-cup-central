@@ -18,6 +18,16 @@ grep -q 'settingsFieldsV2' published-app.js
 grep -q 'teamCredentialsModalV2' published-app.js
 curl --fail --silent --show-error -b cookies.txt "$BASE/static/style.css" -o published-style.css
 grep -q 'admin-options' published-style.css
+grep -q 'pcmMediaPartnerSection' published-app.js
+grep -q 'Offizieller Medienpartner' published-app.js
+grep -q 'pcm-partner-link' published-style.css
+curl --fail --silent --show-error -b cookies.txt "$BASE/static/pcm-official-media-partner.png" -o pcm-live.png
+curl --fail --silent --show-error -b cookies.txt "$BASE/static/banana-cup-crest.webp" -o crest-live.webp
+curl --fail --silent --show-error -b cookies.txt "$BASE/static/banana-cup-crest-mini.webp" -o crest-mini-live.webp
+cmp -s pcm-live.png static/pcm-official-media-partner.png
+cmp -s crest-live.webp static/banana-cup-crest.webp
+cmp -s crest-mini-live.webp static/banana-cup-crest-mini.webp
+echo "BRANDING OK: official Banana Cup shield and PCM media-partner PNG served correctly"
 curl --fail --silent --show-error -b cookies.txt "$BASE/api/state" -o state.json
 python - <<'PYCHECK'
 import json
