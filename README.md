@@ -1,40 +1,38 @@
-# 🍌 Banana Cup — EA FC Community-Turnier von Banana United
+# 🍌 Banana Cup – Turnierzentrale von Banana United
 
-**Live-Deployment:** https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
+**Öffentliche Cup-Seite:** https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
 
-**Hosting:** Neon Functions + Neon PostgreSQL im bestehenden Gratisprojekt (keine neue Domain, keine Zahlungsmethode).
+Das Design entspricht dem offiziellen Banana-Cup-Konzept: Stadion-Navy, Gelb, Royalblau, Wappen und ein dynamischer K.-o.-Turnierbaum. Die Plattform funktioniert für EA FC/Pro Clubs und andere kleine Turniere.
 
-## Branding (7. November 2026)
+## Turnier erstellen
+- **2 bis 64 Teams** auswählen – nicht auf 8 Teams beschränkt.
+- **Liga**, **direktes K.-o.** oder **Liga mit anschliessender K.-o.-Phase**.
+- Bei K.-o.-Turnieren den **Turnierbaum ein- oder ausblenden**.
+- Teams durch den Admin **nur mit Name und optionalem Logo** anlegen, ohne Spielerlisten und E-Mail-Adressen.
+- Für jedes Team ein **eigenes Resultatpasswort** erzeugen oder ändern.
+- Teams können damit ausschliesslich **eigene noch offene Spielresultate** eingeben. Sonstige Änderungen sind Admin-only.
+- Spielplan und Tabelle werden automatisch generiert; bei K.-o. werden Sieger automatisch weitergereicht.
 
-Die Website wurde anhand der vom Verein gelieferten Banana-Cup-Designvorlage neu gestaltet:
-- Originalgetreues, aus der Designvorlage ausgeschnittenes Wappen als WebP mit transparenten Rändern
-- Stadion-Navy, Banana Yellow (`#FFD400`), Deep Black und Royal Blue
-- Markante Überschriften, Flutlichtatmosphäre, Cup-Hero und neue Turnierkarten
-- Desktop- und mobiloptimierte Oberfläche
-- Interaktiver 8er-K.-o.-Turnierbaum (4 Viertelfinals / 2 Halbfinals / 1 Finale), auch vor Auslosung als Vorschau
+## Zugang
+Das gesamte Cup-Portal ist durch ein gemeinsames Passwort geschützt. Daneben haben Admin und Teams **getrennte Logins**. Die administrativen Zugangsdaten liegen ausschliesslich im Hostingkonto und gehören nicht ins Repository.
 
-## Anmeldung & Schutz
+## Kurzanleitungen
+- [Admin-Kurzanleitung](ADMIN-KURZANLEITUNG.md) – Turnier erstellen, Teams hinzufügen, Passwörter vergeben.
+- [Work-Projektübergabe](WORK-HANDOFF.md) – Architektur, laufende Infrastruktur und Anforderungen für die Weiterentwicklung in ChatGPT Work.
 
-Die **gesamte Website und die API** sind durch eine vorgeschaltete gemeinsame Passwortabfrage geschützt (wie vom Veranstalter gewünscht). Team-Accounts melden sich zusätzlich mit Teamname und eigenem Passwort an. Die Turnierleitung nutzt einen separaten Admin-Login.
+## Aktuelle Architektur
+- `neon-function.js`: Live-API und Zugangsschutz auf Neon Functions/Node 24
+- `static/app.js`: Oberfläche und Admin-Creator
+- `static/style.css`: Marken-Design + Erweiterungen
+- `static/index.html`: Website
+- `static/banana-cup-crest*.webp`: originales Wappenmotiv aus der Designvorlage
+- `scripts/smoke.sh`: externer Test für Live-Seite, Passwortsperre, API und Berechtigungen
+- `.github/workflows/syntax.yml`: automatische Syntax- und Live-Tests
 
-- Start nur mit exakt 8 angemeldeten Teams
-- Resultate dürfen die beteiligten Vereine und Admins eintragen
-- Sieger rücken automatisch ins Halbfinale bzw. Finale auf
-- Spieltermine, Kader und Vereinsfarben sind optional
-- Das gemeinsame Cup-Passwort ist bewusst ein einfacher Zugangsschutz für eine kleine eingeladene Gruppe und **kein Ersatz für individuelle Accounts**
+Die Python-Version `app.py` und alte Render-Anleitungen sind **nicht** die aktuelle Live-Plattform.
 
-## Dateien
+## Kosten
+Bestehende kostenlose Neon-Instanz ohne eigene Domain und ohne hinterlegte Zahlungsmethode. Gratislimits und Anbieterbedingungen können sich ändern.
 
-- `static/index.html`: Website-Markup
-- `static/style.css`: Banana-Cup-Branddesign
-- `static/app.js`: UI für Home, Turnierbaum, Spielplan, Vereine und Verwaltung
-- `static/banana-cup-crest.webp`: aus der gelieferten Designvorlage abgeleitetes Wappen
-- `static/banana-cup-crest-mini.webp`: kompakte Wappenversion
-- `neon-function.js`: serverseitige Passwortsperre, Neon-DB-Anbindung und Cup-API
-- `app.py`: historische FastAPI-Version für alternatives Hosting, nicht die live genutzte Laufzeit
-
-**Hinweis:** Im Neon-Deployment sind HTML, CSS, JS und die Wappen-Dateien in das Serverbundle eingebettet. Die `DATABASE_URL` und das administrative Passwort liegen nur als private Server-Umgebungsvariablen vor und gehören nicht in GitHub.
-
-## Verifikation
-
-Die Oberfläche wurde lokal in Chromium auf Desktop und Handy überprüft, einschließlich sichtbarem 7-Partien-Bracket. Die serverseitige Zugangssperre (richtiges/falsches Passwort, geschützte API, Bildausgabe) wurde lokal getestet. Neon bestätigt das aktive Deployment. Ein vollständiger externer HTTP-End-to-End-Test ist über den aktuellen Entwicklungszugriff nicht möglich.
+## Hinweis zum Teststatus
+Server, öffentliche Passwortsperre, Datenbank, veröffentlichte Oberfläche und die Sperre unbefugter Verwaltungsaktionen werden automatisch geprüft. Ein vollständiger produktiver Admin-/Team-End-to-End-Test mit realen Passwörtern sollte vor einem grösseren Turnier zusätzlich durchgeführt werden.
