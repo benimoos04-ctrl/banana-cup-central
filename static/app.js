@@ -331,3 +331,154 @@ footer=function(){
  return base.replace('</footer>',`<a class="pcm-footer-link" href="https://www.instagram.com/proclubsmagazine/" target="_blank" rel="noopener noreferrer" aria-label="Offizieller Medienpartner: PCM – Pro Clubs Magazine">
  <img src="/static/pcm-official-media-partner.png" alt="" width="28" height="28" loading="lazy"><span>Offizieller Medienpartner: <b>PCM</b></span></a></footer>`);
 };
+
+
+// ===== BANANA CUP GROUPS + FINAL: public viewer / admin-only results =====
+formatNamesV2.groups_final='2 Vierergruppen + Finale';
+formatTypes.groups_final='2 Vierergruppen + Finale';
+const storedOverviewBeforeGroups=overview;
+const storedFixtureBeforeGroups=fixture;
+const storedTablesBeforeGroups=tablesPage;
+const storedBracketBeforeGroups=bracketPage;
+const storedNavBeforeGroups=nav;
+const storedAdminBeforeGroups=adminPage;
+const storedSettingsBeforeGroups=settingsFieldsV2;
+
+function groupsFinalReady(groupNo){
+ const games=state.matches.filter(m=>m.stage==='group'&&m.group_no===groupNo);
+ return games.length===6&&games.every(m=>m.home_score!==null&&m.away_score!==null);
+}
+
+function groupFinalTeam(which){
+ const m=state.matches.find(x=>x.stage==='ko'&&x.label?.startsWith('FINALE'));
+ const id=m?.[which+'_id'];
+ if(id)return {name:clubName(id),logo:badge(id),id};
+ const no=which==='home'?1:2;
+ if(groupsFinalReady(no)){
+   const top=state.tables['Gruppe '+(no===1?'A':'B')]?.[0];
+   if(top)return {name:top.name,logo:badge(top.id),id:top.id};
+ }
+ return {name:'Sieger Gruppe '+(no===1?'A':'B'),logo:'<span class="bracket-shield">★</span>',id:null};
+}
+
+function groupsFinalHeadline(){
+ const final=state.matches.find(x=>x.stage==='ko'&&x.label?.startsWith('FINALE'));
+ const a=groupFinalTeam('home'),b=groupFinalTeam('away');
+ const champion=final?.winner_id?clubName(final.winner_id):null;
+ const title=(side,group)=>{
+   const team=side==='home'?a:b;
+   return `<div class="group-route-node"><span class="group-route-label">GRUPPENSIEGER ${group}</span><div class="group-route-team">${team.logo}<strong>${h(team.name)}</strong></div></div>`;
+ };
+ return `<section class="group-final-section" id="finale" aria-label="Finalweg">
+ <div class="section-bar"><div><div class="section-kicker">BANANA CUP · ROAD TO THE FINAL</div><h2 class="section-title">DER WEG ZUM <span class="yellow">FINALE</span></h2></div><span class="pill">2 GRUPPENSIEGER · 1 ENDSPIEL</span></div>
+ <div class="group-route-board"><div class="group-route-grid">
+ <div class="group-route-start">${title('home','A')}<span class="route-link route-link-left" aria-hidden="true"></span></div>
+ <div class="group-route-mid"><div class="group-trophy">🏆</div><small>GRAND FINAL</small><strong>FINALE</strong><div class="group-route-score">${final&&scored(final)?h(final.home_score)+' : '+h(final.away_score):'— : —'}</div>${champion?`<div class="group-champion">CHAMPION: ${h(champion)}</div>`:`<span class="route-mini">SIEGER A GEGEN SIEGER B</span>`}${state.me.admin&&final&&playable(final)?`<button class="btn btn-yellow btn-sm" data-action="score" data-id="${final.id}">${scored(final)?'FINALE BEARBEITEN':'FINALRESULTAT EINTRAGEN'} ↗</button>`:''}</div>
+ <div class="group-route-end">${title('away','B')}<span class="route-link route-link-right" aria-hidden="true"></span></div>
+ </div><p class="group-route-footnote">Nur die Erstplatzierten aus Gruppe A und B erreichen das Finale. Die Finalisten werden nach allen Gruppenspielen automatisch übernommen.</p></div>
+ </section>`;
+}
+
+function groupMatchItem(m){
+ const hs=scored(m),isAdmin=!!state.me.admin;
+ return `<div class="group-fixture-row ${hs?'is-scored':''}">
+ <div class="group-fixture-teams"><div class="group-fixture-team">${badge(m.home_id)}<span>${h(clubName(m.home_id))}</span></div><div class="group-fixture-score">${hs?h(m.home_score)+' : '+h(m.away_score):'– : –'}</div><div class="group-fixture-team away">${badge(m.away_id)}<span>${h(clubName(m.away_id))}</span></div></div>
+ ${isAdmin?`<button class="group-edit-score" data-action="score" data-id="${m.id}" title="Resultat eintragen oder ändern">${hs?'✎':'+'} <span>${hs?'ÄNDERN':'RESULTAT'}</span></button>`:''}
+ </div>`;
+}
+
+function groupSchedulePanel(groupNo){
+ const letter=groupNo===1?'A':'B',members=state.clubs.slice((groupNo-1)*4,groupNo*4);
+ const games=state.matches.filter(m=>m.stage==='group'&&m.group_no===groupNo);
+ const rows=state.tables['Gruppe '+letter]||[];
+ const played=games.filter(scored).length;
+ const rounds=[1,2,3].map(round=>{
+   const fixtures=games.filter(m=>m.round_no===round);
+   return `<div class="group-round"><div class="group-round-heading"><span>SPIELTAG ${round}</span><span>${fixtures.length?fixtures.filter(scored).length+'/2 ERGEBNISSE':'2 BEGEGNUNGEN'}</span></div>
+   ${fixtures.length?fixtures.map(groupMatchItem).join(''):`<div class="group-round-pending">Spielplan nach Turnierstart verfügbar</div>`}
+   </div>${round<3?'<div class="round-down-arrow" aria-hidden="true">↓</div>':''}`;
+ }).join('');
+ const listing=members.length?members.map((t,i)=>`<span>${badge(t.id)} ${h(t.name)}</span>`).join(''):'<span>Noch keine Teams erfasst</span>';
+ return `<article class="group-schedule-panel" id="gruppe-${letter.toLowerCase()}">
+ <div class="group-schedule-header"><div><span class="section-kicker">4 TEAMS · 3 SPIELTAGE</span><h3>GRUPPE <em>${letter}</em></h3></div><div class="group-progress">${played}/6 <small>SPIELE</small></div></div>
+ <div class="group-member-strip">${listing}</div>
+ <div class="group-rounds">${rounds}</div>
+ <div class="group-standings">
+ <div class="group-standings-title"><strong>TABELLE · GRUPPE ${letter}</strong><span>S / U / N · TD · PKT</span></div>
+ <div class="group-table-scroll"><table><thead><tr><th>#</th><th>TEAM</th><th>SP</th><th>S</th><th>U</th><th>N</th><th>TD</th><th>PKT</th></tr></thead><tbody>${rows.map(t=>`<tr class="${t.rank===1?'group-table-leader':''}"><td>${t.rank}</td><td>${h(t.name)}</td><td>${t.played}</td><td>${t.wins}</td><td>${t.draws}</td><td>${t.losses}</td><td>${t.gd>0?'+':''}${t.gd}</td><td><b>${t.points}</b></td></tr>`).join('')||'<tr><td colspan="8">Noch keine Teams</td></tr>'}</tbody></table></div></div>
+ <div class="group-to-final"><span>↓</span><strong>${groupsFinalReady(groupNo)?'GRUPPENSIEGER: '+h(rows[0]?.name||'—'):'PLATZ 1 ERREICHT DAS FINALE'}</strong></div>
+ </article>`;
+}
+
+function groupsScheduleLayout(){
+ return `<section class="section group-schedule-section" id="gruppenspiele">${sectionHead('02 / GRUPPENPHASE','SPIELPLAN & <span class="yellow">RESULTATE</span>',`<span class="pill">${state.matches.filter(x=>x.stage==='group'&&scored(x)).length}/12 RESULTATE</span>`)}
+ <p class="group-layout-intro">Links Gruppe A, rechts Gruppe B. Trage Resultate direkt bei der jeweiligen Begegnung ein. Besucher sehen alle Änderungen automatisch – <strong>ohne Anmeldung.</strong></p>
+ <div class="group-schedule-columns">${groupSchedulePanel(1)}${groupSchedulePanel(2)}</div>
+ </section>`;
+}
+
+function groupsCupOverview(){
+ const mode=state.cup.format;
+ if(mode!=='groups_final')return storedOverviewBeforeGroups();
+ let newHero=hero().replace(/FLEXIBLER TURNIERMODUS/g,'2 GRUPPEN · FINALE');
+ newHero=newHero.replace('Alle Begegnungen, Resultate und der aktuelle Stand auf einer einzigen Seite.','Zwei Vierergruppen. Drei Spieltage. Die beiden Gruppensieger treffen sich im Finale.');
+ return `${newHero}${groupsFinalHeadline()}${groupsScheduleLayout()}${pcmMediaPartnerSection()}`;
+}
+
+function groupsCupFixtures(){
+ return state.cup.format==='groups_final'?`${groupsFinalHeadline()}${groupsScheduleLayout()}`:storedFixtureBeforeGroups();
+}
+
+function groupsCupTables(){
+ if(state.cup.format!=='groups_final')return storedTablesBeforeGroups();
+ return `${groupsFinalHeadline()}<section class="section">${sectionHead('TABELLEN','GRUPPE A & GRUPPE B')}<div class="group-schedule-columns">${groupSchedulePanel(1)}${groupSchedulePanel(2)}</div></section>`;
+}
+
+function groupsCupBracket(){
+ return state.cup.format==='groups_final'?groupsFinalHeadline()+groupsScheduleLayout():storedBracketBeforeGroups();
+}
+
+function groupsCupNav(){
+ let out=storedNavBeforeGroups();
+ if(state.cup.format!=='groups_final')return out;
+ out=out.replace('<button class="btn btn-outline btn-sm" data-action="login">RESULTAT MELDEN</button>','<span class="group-public-access">● ÖFFENTLICH</span>');
+ return out;
+}
+
+function groupsCupAdmin(){
+ let out=storedAdminBeforeGroups();
+ if(state.cup.format!=='groups_final')return out;
+ out=out.replace('Teamzahl, Modus, optionale K.-o.-Phase und sichtbaren Turnierbaum auswählen.','Voreingestellt: zwei Vierergruppen, nur die beiden Gruppensieger bestreiten das Finale.');
+ out=out.replace('Resultatpasswort wird automatisch einmalig angezeigt.','Nur du als Admin trägst die Resultate direkt im Gruppen-Spielplan ein.');
+ out=out.replace('03 · SPIELPLAN STARTEN','03 · GRUPPEN-SPIELPLAN STARTEN');
+ out=out.replace('TEAMS & PASSWÖRTER','TEAMS & LOGOS');
+ out=out.replace('PASSWORT</button>','PASSWORT</button>');
+ out=out.replace('SPIELPLAN GENERIEREN ↗','12 GRUPPENSPIELE + FINALE GENERIEREN ↗');
+ const info=`<div class="group-admin-notice"><strong>GRUPPENEINTEILUNG</strong><span>Die ersten vier angelegten Teams bilden <b>Gruppe A</b>, die nächsten vier <b>Gruppe B</b>. Die Sieger werden automatisch ins Finale übernommen. Resultate kannst du im Spielplan bearbeiten.</span></div>`;
+ return out.replace('<div class="admin-grid">',info+'<div class="admin-grid">');
+}
+
+function groupsSettingsFields(cfg,locked=false){
+ let out=storedSettingsBeforeGroups(cfg,locked);
+ out=out.replace('</select></div></div>',`<option value="groups_final" ${cfg.format==='groups_final'?'selected':''}>2 Vierergruppen → Gruppensieger-Finale (8 Teams)</option></select></div></div>`);
+ return out+`<p class="group-settings-help" ${cfg.format!=='groups_final'?'hidden':''}><strong>Banana Cup Modus:</strong> genau 8 Teams. 6 Gruppenspiele pro Gruppe, die beiden Erstplatzierten (Platz 1 je Gruppe) spielen das Finale. Keine Halbfinals.</p>`;
+}
+
+overview=groupsCupOverview;
+fixture=groupsCupFixtures;
+tablesPage=groupsCupTables;
+bracketPage=groupsCupBracket;
+nav=groupsCupNav;
+adminPage=groupsCupAdmin;
+settingsFieldsV2=groupsSettingsFields;
+document.addEventListener('change',e=>{
+ const f=e.target.closest('form[data-form="cup"],form[data-form="reset"]');
+ if(!f)return;
+ const mode=f.querySelector('[name="format"]')?.value;
+ if(mode==='groups_final'){
+   const limit=f.querySelector('select[name="team_limit"]');
+   if(limit)limit.value='8';
+ }
+ const info=f.querySelector('.group-settings-help');
+ if(info)info.hidden=mode!=='groups_final';
+},true);
