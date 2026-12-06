@@ -104,7 +104,7 @@ if(type==='cup'||type==='reset'){path=type==='cup'?'/admin/cup':'/admin/reset';b
 if(type==='kickoff'){path='/admin/matches/'+f.dataset.id;method='PATCH';body={kickoff:obj.kickoff||null};message='Spieltermin gespeichert.'}
 if(type==='reset-pass'){path='/admin/clubs/'+f.dataset.id+'/password';body={password:obj.password};message='Vereinspasswort geändert und alte Logins abgemeldet.'}
 if(type==='score'){path='/matches/'+f.dataset.id+'/score';body={home_score:+obj.home_score,away_score:+obj.away_score,winner_id:obj.winner_id?+obj.winner_id:null};message='Resultat gespeichert! Tabellen aktualisiert.'}
-if(path){await mutation(path,method,body,message);if(type==='admin-login')page='admin';render()}
+if(path){await mutation(path,method,body,message);if(type==='admin-login')page='overview';render()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal=null;renderModal()}});
 refresh();setInterval(()=>{if(!modal&&!busy&&document.visibilityState==='visible')refresh()},12000);
@@ -498,3 +498,73 @@ document.addEventListener('submit',async e=>{
  if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0||hs>99||as>99){toast('Bitte gültige Tore zwischen 0 und 99 eingeben.',true);return;}
  await mutation('/matches/'+Number(form.dataset.id)+'/score','POST',{home_score:hs,away_score:as},'Ergebnis gespeichert. Tabellen und Finale aktualisiert.');
 },true);
+
+
+/* 2026 public-facing Banana Cup redesign: identical viewer/editor layout. */
+function cupHomeHero2026(){
+ const count=state.clubs.length;
+ return `<section class="cup2026-hero" aria-label="Banana Cup">
+ <div class="cup2026-hero-copy">
+  <div class="cup2026-eyebrow"><span class="cup2026-dot"></span> BANANA UNITED PRÄSENTIERT · EA FC PRO CLUBS</div>
+  <h1>BANANA <span>CUP</span></h1>
+  <p class="cup2026-lead">2 GRUPPEN. 8 TEAMS. <strong>1 FINALE.</strong></p>
+  <p class="cup2026-desc">Alle Begegnungen, Tabellen und Resultate des nächsten Banana Cups – auf einen Blick und ohne Anmeldung.</p>
+  <div class="cup2026-actions"><button class="btn btn-yellow" data-action="nav" data-page="fixtures">GRUPPENSPIELE <span aria-hidden="true">↓</span></button>
+   <button class="btn btn-outline" data-action="nav" data-page="bracket">FINALE ANSEHEN <span aria-hidden="true">↗</span></button></div>
+  <div class="cup2026-hero-progress"><span>${count}/8 Teams</span><span>12 Gruppenspiele</span><span>1 Finale</span></div>
+ </div>
+ <div class="cup2026-crest-wrap"><img src="/static/banana-cup-crest.webp" alt="Offizielles Banana Cup Wappen" width="290" height="326"></div>
+ </section>`;
+}
+function cupPartners2026(){
+ return `<section class="cup2026-partner-section" aria-label="Offizielle Partner des Banana Cup">
+ <div class="cup2026-partner-title"><span>UNSERE PARTNER</span><i aria-hidden="true"></i></div>
+ <div class="cup2026-partner-grid">
+  <article class="cup2026-sponsor" aria-label="FK Gaming – offizieller Sponsor">
+   <div class="cup2026-partner-meta"><span class="cup2026-sponsor-symbol">★</span> OFFIZIELLER SPONSOR</div>
+   <div class="cup2026-sponsor-art"><img src="/static/fk-gaming-sponsor.png" alt="FK Gaming – Play Your Way" loading="eager" width="460" height="268"></div>
+   <div class="cup2026-partner-bottom"><strong>FK GAMING</strong><span>PARTNER DES BANANA CUP</span></div>
+  </article>
+  <a class="cup2026-media" href="https://www.instagram.com/proclubsmagazine/" rel="noopener noreferrer" target="_blank" aria-label="Offizieller Medienpartner PCM – Pro Clubs Magazine auf Instagram">
+   <div class="cup2026-partner-meta">OFFIZIELLER MEDIENPARTNER</div>
+   <div class="cup2026-media-logo"><img src="/static/pcm-official-media-partner.png" alt="PCM – Pro Clubs Magazine" width="118" height="118" loading="eager"></div>
+   <div class="cup2026-partner-bottom"><strong>PCM <span>· Pro Clubs Magazine</span></strong><span>INSTAGRAM ↗</span></div>
+  </a>
+ </div></section>`;
+}
+function cupEditorBar2026(){
+ if(!state.me.admin)return '';
+ const available=state.clubs.length<8&&!state.generated;
+ return `<div class="cup2026-editor-wrap"><div class="cup2026-editor shell">
+ <div class="cup2026-edit-info"><span class="cup2026-edit-dot"></span><b>BEARBEITUNG AKTIV</b><small>Du siehst dieselbe Seite wie alle Besucher.</small></div>
+ <div class="cup2026-edit-actions">
+  <button data-action="add-team" class="btn btn-yellow btn-sm" ${available?'':'disabled'}>+ TEAM HINZUFÜGEN</button>
+  <button data-action="manage-clubs" class="btn btn-outline btn-sm">TEAMS BEARBEITEN</button>
+  ${!state.generated?`<button data-action="generate" class="btn btn-outline btn-sm" ${state.clubs.length===8?'':'disabled'}>SPIELPLAN STARTEN</button>`:''}
+  <button data-action="nav" data-page="admin" class="btn btn-ghost btn-sm">WEITERE EINSTELLUNGEN</button>
+ </div></div></div>`;
+}
+function cupNav2026(){
+ if(state.cup.format!=='groups_final')return previousNavForCup2026();
+ const links=[['overview','STARTSEITE'],['fixtures','GRUPPEN & SPIELPLAN'],['bracket','FINALE'],['clubs','TEAMS']];
+ return `<header class="top cup2026-header"><div class="shell cup2026-header-inner">
+ <button class="cup2026-brand" data-action="nav" data-page="overview" aria-label="Banana Cup Startseite"><img src="/static/banana-cup-crest-mini.webp" width="54" height="64" alt=""><span>BANANA <b>CUP</b><small>EA FC · BANANA UNITED</small></span></button>
+ <nav class="cup2026-nav" aria-label="Seitennavigation">${links.map(([id,name])=>`<button data-action="nav" data-page="${id}" class="${page===id?'is-current':''}">${name}</button>`).join('')}</nav>
+ <div class="cup2026-auth">${state.me.admin?`<span class="cup2026-admin-label">ADMIN</span><button class="cup2026-login" data-action="logout">ABMELDEN</button>`:`<button class="cup2026-login" data-action="admin-login">ADMIN-LOGIN <span aria-hidden="true">↗</span></button>`}</div>
+ </div></header>${cupEditorBar2026()}`;
+}
+function cupOverview2026(){
+ if(state.cup.format!=='groups_final')return previousOverviewForCup2026();
+ return cupHomeHero2026()+cupPartners2026()+groupsFinalHeadline()+groupsScheduleLayout();
+}
+function cupFooter2026(){
+ let base=previousFooterForCup2026();
+ if(state.cup.format!=='groups_final')return base;
+ return base.replace('</footer>',`<div class="cup2026-footer-sponsor"><span>SPONSOR</span><img src="/static/fk-gaming-sponsor.png" alt="FK Gaming" width="90" height="52"></div></footer>`);
+}
+const previousNavForCup2026=nav;
+const previousOverviewForCup2026=overview;
+const previousFooterForCup2026=footer;
+nav=cupNav2026;
+overview=cupOverview2026;
+footer=cupFooter2026;
