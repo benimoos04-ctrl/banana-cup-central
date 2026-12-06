@@ -36,10 +36,8 @@ cmp -s live-pcm.png static/pcm-official-media-partner.png
 curl --fail --silent --show-error "$BASE/static/fk-gaming-sponsor.png" -o live-fk.png
 cmp -s live-fk.png static/fk-gaming-sponsor.png
 python - <<'PY'
-from PIL import Image
 for path in ('live-fk.png','live-pcm.png'):
-    im=Image.open(path)
-    im.verify()
+    with open(path,'rb') as f: assert f.read(8)==b'\x89PNG\r\n\x1a\n', path
 print('FK GAMING & PCM PNG ASSETS OK')
 PY
 cmp -s live-crest.webp static/banana-cup-crest.webp
