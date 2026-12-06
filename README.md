@@ -1,38 +1,45 @@
-# 🍌 Banana Cup – Turnierzentrale von Banana United
+# 🍌 Banana Cup – öffentliche Turnierseite von Banana United
 
-**Öffentliche Cup-Seite:** https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
+**Live-Website:** https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
 
-Das Design entspricht dem offiziellen Banana-Cup-Konzept: Stadion-Navy, Gelb, Royalblau, Wappen und ein dynamischer K.-o.-Turnierbaum. Die Plattform funktioniert für EA FC/Pro Clubs und andere kleine Turniere.
+## Nächster Cup: 2 × 4 Teams und ein Finale
 
-## Turnier erstellen
-- **2 bis 64 Teams** auswählen – nicht auf 8 Teams beschränkt.
-- **Liga**, **direktes K.-o.** oder **Liga mit anschliessender K.-o.-Phase**.
-- Bei K.-o.-Turnieren den **Turnierbaum ein- oder ausblenden**.
-- Teams durch den Admin **nur mit Name und optionalem Logo** anlegen, ohne Spielerlisten und E-Mail-Adressen.
-- Für jedes Team ein **eigenes Resultatpasswort** erzeugen oder ändern.
-- Teams können damit ausschliesslich **eigene noch offene Spielresultate** eingeben. Sonstige Änderungen sind Admin-only.
-- Spielplan und Tabelle werden automatisch generiert; bei K.-o. werden Sieger automatisch weitergereicht.
+Die aktuelle Veranstaltung ist ab **6. Dezember 2026** für genau **acht Teams** eingerichtet:
 
-## Zugang
-Das gesamte Cup-Portal ist durch ein gemeinsames Passwort geschützt. Daneben haben Admin und Teams **getrennte Logins**. Die administrativen Zugangsdaten liegen ausschliesslich im Hostingkonto und gehören nicht ins Repository.
+- **Gruppe A:** die ersten vier vom Admin eingetragenen Teams.
+- **Gruppe B:** die nächsten vier vom Admin eingetragenen Teams.
+- Pro Gruppe drei Spieltage mit je zwei Spielen, insgesamt **sechs Partien pro Gruppe** (12 Gruppenspiele insgesamt).
+- Tabellen werden nach den Ergebnissen automatisch neu berechnet. Es gilt Sieg 3 Punkte, Remis 1 Punkt; bei Gleichstand: Tordifferenz, Tore, danach Teamname.
+- **Nur die Erstplatzierten** aus Gruppe A und B erreichen das **einzige Finale**; es gibt keine Halbfinals.
+- Der Finalweg wird schon vor dem Turnier angezeigt; nach Abschluss aller Gruppenspiele füllt der Server beide Finalplätze automatisch.
 
-## Kurzanleitungen
-- [Admin-Kurzanleitung](ADMIN-KURZANLEITUNG.md) – Turnier erstellen, Teams hinzufügen, Passwörter vergeben.
-- [Work-Projektübergabe](WORK-HANDOFF.md) – Architektur, laufende Infrastruktur und Anforderungen für die Weiterentwicklung in ChatGPT Work.
+## Öffentlich ohne Passwort
 
-## Aktuelle Architektur
-- `neon-function.js`: Live-API und Zugangsschutz auf Neon Functions/Node 24
-- `static/app.js`: Oberfläche und Admin-Creator
-- `static/style.css`: Marken-Design + Erweiterungen
-- `static/index.html`: Website
-- `static/banana-cup-crest*.webp`: originales Wappenmotiv aus der Designvorlage
-- `scripts/smoke.sh`: externer Test für Live-Seite, Passwortsperre, API und Berechtigungen
-- `.github/workflows/syntax.yml`: automatische Syntax- und Live-Tests
+**Jede Person** kann die Website, beide Spielpläne, Tabellen und das Finale mit dem Link direkt öffnen – **ohne Login und ohne das alte Seitenpasswort**. Bearbeitung ist davon strikt getrennt:
 
-Die Python-Version `app.py` und alte Render-Anleitungen sind **nicht** die aktuelle Live-Plattform.
+- Admin meldet sich über **ADMIN** mit dem separaten Admin-Passwort an.
+- Ausschliesslich der Admin erstellt Teams, vergibt Logos und speichert/korrigiert Resultate.
+- Im jeweiligen Spielplan die Tore **direkt in die beiden kleinen Felder** eingeben und mit **✓** speichern.
+- Der Finalscore wird im oberen Finalfeld vom Admin über einen Bearbeiten-Button erfasst.
+- Es gibt für den aktuellen Modus **keine Team-Registrierung oder Team-Resultatmeldung**.
+
+Das aktuelle Cup-Projekt enthält noch allgemeine Modi (2–64 Teams, Liga, K.-o., Liga + K.-o.); der derzeit aktive Modus lautet `groups_final` und ist auf acht Teams begrenzt.
+
+## Branding und Medienpartner
+
+Das offizielle Banana-Cup-Wappen und **PCM – Pro Clubs Magazine** als offizieller Medienpartner sind enthalten. Der Partner erscheint dezent auf der Startseite und im Footer.
+
+## Projektstruktur
+
+- `neon-function.js` – aktiver Node-Server: öffentliche GET-Routen, admin-geschützte Schreibaktionen und Gruppen/Final-Logik
+- `static/app.js` – Oberfläche, Gruppen-Spielpläne, Inline-Resultate und Tabellen
+- `static/style.css` – Banana Cup Design
+- `static/banana-cup-crest.webp`, `static/banana-cup-crest-mini.webp`, `static/pcm-official-media-partner.png` – Originalmarken
+- `scripts/smoke.sh` + `.github/workflows/syntax.yml` – automatische Prüfungen der öffentlichen Website
+- `app.py` – historische Python-Alternative, **nicht** Live-Backend
+
+[Kurzanleitung für die Turnierleitung](ADMIN-KURZANLEITUNG.md) · [Übergabe für ChatGPT Work](WORK-HANDOFF.md)
 
 ## Kosten
-Bestehende kostenlose Neon-Instanz ohne eigene Domain und ohne hinterlegte Zahlungsmethode. Gratislimits und Anbieterbedingungen können sich ändern.
 
-## Hinweis zum Teststatus
-Server, öffentliche Passwortsperre, Datenbank, veröffentlichte Oberfläche und die Sperre unbefugter Verwaltungsaktionen werden automatisch geprüft. Ein vollständiger produktiver Admin-/Team-End-to-End-Test mit realen Passwörtern sollte vor einem grösseren Turnier zusätzlich durchgeführt werden.
+Weiterhin bestehendes Neon-Free-Projekt, keine eigene Domain und keine hinterlegte Zahlungsmethode für das Hosting. Anbieter-Limits können sich ändern.
