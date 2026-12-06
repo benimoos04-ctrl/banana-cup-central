@@ -105,12 +105,15 @@ function standingsRows(rows,games){const stats={};for(const r of rows)stats[r.id
 
 async function getState(c,req){
   const cup=await one(c,'SELECT * FROM cup WHERE id=1');
-  const raw=await q(c,'SELECT c.id,c.name,c.tag,c.color,c.logo FROM clubs c JOIN participants p ON p.club_id=c.id ORDER BY c.name');
+  const raw=await q(c,'SELECT c.id,c.name,c.tag,c.color,c.logo FROM clubs c JOIN participants p ON p.club_id=c.id ORDER BY p.joined_at,c.id');
   const clubs=raw.map(x=>({...x,players:[]}));
   const matches=await q(c,"SELECT * FROM matches ORDER BY CASE stage WHEN 'league' THEN 0 ELSE 1 END,round_no,group_no,slot,id");
   const tables={};
   if(cup.format==='league'||cup.format==='league_ko'){
     tables['Gesamttabelle']=standingsRows(raw,matches.filter(m=>m.stage==='league'));
+  }else if(cup.format==='groups_final'){
+    tables['Gruppe A']=standingsRows(raw.slice(0,4),matches.filter(m=>m.stage==='group'&&m.group_no===1));
+    tables['Gruppe B']=standingsRows(raw.slice(4,8),matches.filter(m=>m.stage==='group'&&m.group_no===2));
   }
   const u=await user(c,req);
   let myclub=clubs.find(x=>x.id===u?.club_id)||null;
@@ -132,10 +135,11 @@ function validCup(b){
   const name=String(b?.name||'').trim(),format=String(b?.format||'knockout'),team_limit=int(b?.team_limit,8);
   const qualifiers=int(b?.qualifiers,Math.min(8,2**Math.floor(Math.log2(team_limit))));
   if(name.length<3||name.length>90)throw [400,'Cup-Name muss 3 bis 90 Zeichen lang sein.'];
-  if(!['knockout','league','league_ko'].includes(format))throw [400,'Ungültiger Turniermodus.'];
+  if(!['knockout','league','league_ko','groups_final'].includes(format))throw [400,'Ungültiger Turniermodus.'];
   if(team_limit<2||team_limit>64)throw [400,'Es sind 2 bis 64 Teams möglich.'];
+  if(format==='groups_final'&&team_limit!==8)throw [400,'Für zwei Vierergruppen werden genau 8 Teams benötigt.'];
   if(format==='league_ko'&&(!isPow2(qualifiers)||qualifiers>team_limit))throw [400,'Die Zahl der K.-o.-Qualifikanten muss 2, 4, 8, 16, 32 oder 64 betragen und zur Teamzahl passen.'];
-  return {name,format,team_limit,qualifiers:format==='league_ko'?qualifiers:2,show_bracket:format==='league'?false:b?.show_bracket!==false};
+  return {name,format,team_limit,qualifiers:format==='league_ko'?qualifiers:format==='groups_final'?1:2,show_bracket:format==='league'?false:format==='groups_final'?true:b?.show_bracket!==false};
 }
 function validLogo(value){
   if(value==null||value==='')return '';
@@ -188,6 +192,42 @@ async function createLeague(c,teams,doubleRound){
     FROM jsonb_to_recordset($1::jsonb) AS j(round_no integer,slot integer,home_id integer,away_id integer)`,[JSON.stringify(fixtures)]);
 }
 
+
+/** Two groups of four; each group winner advances directly into one final. */
+async function createGroupsFinal(c,teams){
+  if(teams.length!==8)throw [400,'Es werden genau 8 Teams benötigt.'];
+  const games=[];
+  for(let group=1;group<=2;group++){
+    const members=teams.slice((group-1)*4,group*4);
+    for(const [round,home,away] of roundRobin(members,false)){
+      games.push({group_no:group,round_no:round,slot:games.length+1,home_id:home,away_id:away});
+    }
+  }
+  await q(c,`INSERT INTO matches(stage,group_no,round_no,slot,home_id,away_id,label)
+    SELECT 'group',x.group_no,x.round_no,x.slot,x.home_id,x.away_id,'Gruppe '||CASE WHEN x.group_no=1 THEN 'A' ELSE 'B' END||' · Spieltag '||x.round_no
+    FROM jsonb_to_recordset($1::jsonb) AS x(group_no integer,round_no integer,slot integer,home_id integer,away_id integer)`,[JSON.stringify(games)]);
+  await q(c,"INSERT INTO matches(stage,round_no,slot,label) VALUES('ko',1,1,'FINALE · Gruppensieger A – Gruppensieger B')");
+}
+/** Refresh finalists whenever a group result is recorded or corrected. */
+async function syncGroupsFinal(c){
+  const cup=await one(c,'SELECT format FROM cup WHERE id=1');
+  if(cup?.format!=='groups_final')return;
+  const games=await q(c,"SELECT * FROM matches WHERE stage='group' ORDER BY group_no,round_no,slot");
+  const participants=await q(c,'SELECT c.id,c.name,c.tag,c.color FROM clubs c JOIN participants p ON p.club_id=c.id ORDER BY p.joined_at,c.id');
+  const winners=[];
+  for(let group=1;group<=2;group++){
+    const subset=games.filter(m=>m.group_no===group);
+    const members=participants.slice((group-1)*4,group*4);
+    winners.push(subset.length===6&&members.length===4&&subset.every(m=>m.home_score!==null&&m.away_score!==null)
+      ?standingsRows(members,subset)[0]?.id||null:null);
+  }
+  const final=await one(c,"SELECT * FROM matches WHERE stage='ko' AND label LIKE 'FINALE%' ORDER BY id DESC LIMIT 1");
+  if(!final)return;
+  if(final.home_id!==winners[0]||final.away_id!==winners[1]){
+    await q(c,'UPDATE matches SET home_id=$1,away_id=$2,home_score=NULL,away_score=NULL,winner_id=NULL WHERE id=$3',[winners[0],winners[1],final.id]);
+  }
+}
+
 async function dispatch(c,req,path,method,b){
   const u=await user(c,req);
   if(method==='GET'&&path==='/api/state')return http(await getState(c,req));
@@ -197,6 +237,8 @@ async function dispatch(c,req,path,method,b){
     throw [403,'Die Turnierleitung verwaltet alle Teams. Teamzugänge sind ausschliesslich zur Resultatmeldung bestimmt.'];
 
   if(method==='POST'&&path==='/api/login'){
+    if((await one(c,'SELECT format FROM cup WHERE id=1'))?.format==='groups_final')
+      throw [403,'Bei diesem Cup werden Resultate ausschliesslich von der Turnierleitung erfasst.'];
     const row=await one(c,'SELECT * FROM clubs WHERE lower(name)=lower($1)',[String(b?.name||'').trim()]);
     if(!row||!verify(String(b?.password||''),row.password_hash))throw [401,'Teamname oder Resultatpasswort stimmt nicht.'];
     return authResponse(c,req,row.id);
@@ -285,6 +327,7 @@ async function dispatch(c,req,path,method,b){
     const teams=(await q(c,'SELECT club_id FROM participants ORDER BY joined_at,club_id')).map(x=>x.club_id);
     if(teams.length!==cup.team_limit)throw [400,'Für diesen Cup brauchst du genau '+cup.team_limit+' Teams. Bisher: '+teams.length+'.'];
     if(cup.format==='knockout')await bracket(c,teams);
+    else if(cup.format==='groups_final')await createGroupsFinal(c,teams);
     else await createLeague(c,teams,!!cup.double_round);
     await q(c,"UPDATE cup SET status='geschlossen' WHERE id=1");
     return http({ok:true});
@@ -310,6 +353,7 @@ async function dispatch(c,req,path,method,b){
   m=path.match(/^\/api\/matches\/(\d+)\/score$/);
   if(method==='POST'&&m){
     needed(u);
+    if((await one(c,'SELECT format FROM cup WHERE id=1'))?.format==='groups_final')needed(u,true);
     const id=int(m[1]),match=await one(c,'SELECT * FROM matches WHERE id=$1',[id]);
     if(!match)throw [404,'Spiel nicht gefunden.'];
     if(!u.is_admin&&u.club_id!==match.home_id&&u.club_id!==match.away_id)
@@ -331,7 +375,8 @@ async function dispatch(c,req,path,method,b){
     if(!changed.length)throw [409,'Dieses Resultat wurde inzwischen bereits gemeldet.'];
     await q(c,'INSERT INTO audit(match_id,actor,previous,updated,created_at) VALUES($1,$2,$3,$4,$5)',
       [id,u.is_admin?'Admin':'Team '+u.club_id,JSON.stringify({home_score:match.home_score,away_score:match.away_score,winner_id:match.winner_id}),JSON.stringify({home_score:hs,away_score:as,winner_id:win}),now()]);
-    if(match.stage==='ko')await propagate(c);
+    if(match.stage==='group')await syncGroupsFinal(c);
+    else if(match.stage==='ko')await propagate(c);
     return http({ok:true});
   }
   m=path.match(/^\/api\/admin\/matches\/(\d+)$/);
@@ -346,11 +391,7 @@ async function dispatch(c,req,path,method,b){
 export default {async fetch(req){
   const url=new URL(req.url),path=url.pathname,method=req.method;
   if(method==='GET'&&path==='/healthz')return http({status:'ok'});
-  if(method==='POST'&&path==='/api/access')return gateLogin(req);
-  if(!hasGate(req)){
-    if(method==='GET'&&path==='/')return gatePage();
-    return err(401,'Zugangspasswort erforderlich.');
-  }
+  // Public website, timetable, standings and final. Admin-only routes remain authenticated.
   if(method==='GET'&&path==='/')return text(files.html,'text/html; charset=utf-8');
   if(method==='GET'&&path==='/static/style.css')return text(files.css,'text/css; charset=utf-8');
   if(method==='GET'&&path==='/static/app.js')return text(files.js,'text/javascript; charset=utf-8');
