@@ -381,12 +381,15 @@ function groupsFinalHeadline(){
 
 function groupMatchItem(m){
  const hs=scored(m),isAdmin=!!state.me.admin;
+ const control=isAdmin?`<form class="group-direct-score" data-form="group-direct-score" data-id="${m.id}" aria-label="Resultat ${h(clubName(m.home_id))} gegen ${h(clubName(m.away_id))} bearbeiten">
+ <input type="number" name="home_score" inputmode="numeric" min="0" max="99" required value="${m.home_score??''}" aria-label="Tore Heimteam" placeholder="–">
+ <span aria-hidden="true">:</span>
+ <input type="number" name="away_score" inputmode="numeric" min="0" max="99" required value="${m.away_score??''}" aria-label="Tore Auswärtsteam" placeholder="–">
+ <button type="submit" title="Resultat speichern" aria-label="Resultat speichern">✓</button></form>`:`<div class="group-fixture-score">${hs?h(m.home_score)+' : '+h(m.away_score):'– : –'}</div>`;
  return `<div class="group-fixture-row ${hs?'is-scored':''}">
- <div class="group-fixture-teams"><div class="group-fixture-team">${badge(m.home_id)}<span>${h(clubName(m.home_id))}</span></div><div class="group-fixture-score">${hs?h(m.home_score)+' : '+h(m.away_score):'– : –'}</div><div class="group-fixture-team away">${badge(m.away_id)}<span>${h(clubName(m.away_id))}</span></div></div>
- ${isAdmin?`<button class="group-edit-score" data-action="score" data-id="${m.id}" title="Resultat eintragen oder ändern">${hs?'✎':'+'} <span>${hs?'ÄNDERN':'RESULTAT'}</span></button>`:''}
+ <div class="group-fixture-teams"><div class="group-fixture-team">${badge(m.home_id)}<span>${h(clubName(m.home_id))}</span></div>${control}<div class="group-fixture-team away">${badge(m.away_id)}<span>${h(clubName(m.away_id))}</span></div></div>
  </div>`;
 }
-
 function groupSchedulePanel(groupNo){
  const letter=groupNo===1?'A':'B',members=state.clubs.slice((groupNo-1)*4,groupNo*4);
  const games=state.matches.filter(m=>m.stage==='group'&&m.group_no===groupNo);
@@ -481,4 +484,17 @@ document.addEventListener('change',e=>{
  }
  const info=f.querySelector('.group-settings-help');
  if(info)info.hidden=mode!=='groups_final';
+},true);
+
+
+/* Admin: save group result directly in its match row. Visitors see only the score. */
+document.addEventListener('submit',async e=>{
+ const form=e.target.closest('form[data-form="group-direct-score"]');
+ if(!form)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!state?.me?.admin){toast('Nur die Turnierleitung darf Resultate bearbeiten.',true);return;}
+ if(busy)return;
+ const data=new FormData(form),hs=Number(data.get('home_score')),as=Number(data.get('away_score'));
+ if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0||hs>99||as>99){toast('Bitte gültige Tore zwischen 0 und 99 eingeben.',true);return;}
+ await mutation('/matches/'+Number(form.dataset.id)+'/score','POST',{home_score:hs,away_score:as},'Ergebnis gespeichert. Tabellen und Finale aktualisiert.');
 },true);
