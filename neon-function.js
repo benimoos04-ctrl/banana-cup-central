@@ -402,6 +402,9 @@ export default {async fetch(req){
 
   if(method==='GET'&&path==='/static/pcm-official-media-partner.png')
     return new Response(Buffer.from(files.pcm,'base64'),{headers:{...HEADERS,'content-type':'image/png','cache-control':'private, no-store'}});
+  if(method==='GET'&&path==='/static/fk-gaming-sponsor.png')
+    return new Response(Buffer.from(files.fk,'base64'),{headers:{...HEADERS,'content-type':'image/png','cache-control':'public, max-age=3600'}});
+
   if(!path.startsWith('/api/'))return err(404,'Nicht gefunden.');
   try{
     if(!bootPromise)bootPromise=setup();await bootPromise;
