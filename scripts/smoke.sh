@@ -18,15 +18,30 @@ PYCHECK
 curl --fail --silent --show-error "$BASE/static/app.js" -o live-app.js
 curl --fail --silent --show-error "$BASE/static/style.css" -o live-style.css
 grep -q 'groupsCupOverview' live-app.js
+grep -q 'cupHomeHero2026' live-app.js
+grep -q 'cupPartners2026' live-app.js
+grep -q 'cupEditorBar2026' live-app.js
+grep -q "if(type==='admin-login')page='overview'" live-app.js
 grep -q 'group-direct-score' live-app.js
 grep -q 'group-direct-score' live-style.css
 grep -q 'groupsFinalHeadline' live-app.js
 grep -q 'pcmMediaPartnerSection' live-app.js
 grep -q 'group-schedule-columns' live-style.css
+grep -q 'cup2026-partner-grid' live-style.css
+grep -q 'cup2026-hero' live-style.css
 grep -q 'pcm-partner-link' live-style.css
 curl --fail --silent --show-error "$BASE/static/pcm-official-media-partner.png" -o live-pcm.png
 curl --fail --silent --show-error "$BASE/static/banana-cup-crest.webp" -o live-crest.webp
 cmp -s live-pcm.png static/pcm-official-media-partner.png
+curl --fail --silent --show-error "$BASE/static/fk-gaming-sponsor.png" -o live-fk.png
+cmp -s live-fk.png static/fk-gaming-sponsor.png
+python - <<'PY'
+from PIL import Image
+for path in ('live-fk.png','live-pcm.png'):
+    im=Image.open(path)
+    im.verify()
+print('FK GAMING & PCM PNG ASSETS OK')
+PY
 cmp -s live-crest.webp static/banana-cup-crest.webp
 # Public visitors must not be able to update teams or scores.
 HTTP=$(curl --silent -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Unbefugtes Team"}' "$BASE/api/admin/teams")
