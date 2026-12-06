@@ -292,3 +292,15 @@ bracket-section{min-width:0}
  .group-table-scroll table{min-width:300px}
  .group-table-scroll th,.group-table-scroll td{padding:8px 4px}
 }
+
+
+/* Direct admin score editor embedded in each group fixture */
+.group-direct-score{display:flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0}
+.group-direct-score input{appearance:textfield;-moz-appearance:textfield;width:35px;height:32px;padding:5px 2px;text-align:center;border:1px solid #456a96;background:#09192c;color:#fff;border-radius:5px;font:900 14px/1 Montserrat,Arial,sans-serif;outline:none}
+.group-direct-score input::-webkit-inner-spin-button,.group-direct-score input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.group-direct-score input:focus{border-color:#ffdd00;box-shadow:0 0 0 2px #ffdd0022}
+.group-direct-score>span{font-weight:900;color:#ffdc00}
+.group-direct-score button{height:32px;min-width:30px;border:1px solid #dcb600;border-radius:5px;background:#ffd400;color:#07101c;cursor:pointer;font:900 15px/1 Montserrat,Arial,sans-serif}
+.group-direct-score button:hover{background:#ffe75d}
+.group-direct-score button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:560px){.group-direct-score{gap:3px}.group-direct-score input{height:29px;width:30px;font-size:12px}.group-direct-score button{height:29px;min-width:26px;font-size:13px}}
