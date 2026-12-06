@@ -18,6 +18,8 @@ PYCHECK
 curl --fail --silent --show-error "$BASE/static/app.js" -o live-app.js
 curl --fail --silent --show-error "$BASE/static/style.css" -o live-style.css
 grep -q 'groupsCupOverview' live-app.js
+grep -q 'group-direct-score' live-app.js
+grep -q 'group-direct-score' live-style.css
 grep -q 'groupsFinalHeadline' live-app.js
 grep -q 'pcmMediaPartnerSection' live-app.js
 grep -q 'group-schedule-columns' live-style.css
