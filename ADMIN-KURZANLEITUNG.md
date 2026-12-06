@@ -6,7 +6,7 @@ https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
 **Für Besucher keine Anmeldung und kein allgemeines Passwort.**
 
 ## 1. Als Turnierleitung anmelden
-Die Website öffnen, rechts oben **ADMIN** auswählen und das **separate Admin-Passwort** eingeben. Dieses Passwort nicht veröffentlichen oder auf GitHub speichern.
+Die öffentliche Website öffnen, rechts oben **ADMIN-LOGIN** auswählen und das **separate Admin-Passwort** eingeben. Es wird **kein Benutzername** benötigt. Du bleibst danach in derselben Ansicht wie alle Besucher und erhältst zusätzlich die Admin-Werkzeugleiste. Dieses Passwort nicht veröffentlichen oder auf GitHub speichern.
 
 ## 2. Teams erfassen
 Unter **VERWALTUNG** die acht Teams anlegen, jeweils mit **Name und optionalem Logo**. Die Reihenfolge bestimmt die Gruppeneinteilung:
