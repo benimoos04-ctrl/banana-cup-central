@@ -1,30 +1,33 @@
-# Banana Cup – Kurzanleitung für die Turnierleitung
+# Banana Cup – Admin-Kurzanleitung (8 Teams, 2 Gruppen + Finale)
 
-## 1. Turnier konfigurieren
-Unter **ADMIN → VERWALTUNG** den Namen und die Anzahl Teams zwischen **2 und 64** auswählen.
+## Öffentlicher Link
+https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech/
 
-- **Direktes K.-o.**: Sieger ziehen automatisch weiter. Bei 3, 5, 6 usw. Teams gibt es Freilose.
-- **Liga**: Jeder gegen jeden, automatische Tabelle. Optional Hin- und Rückrunde.
-- **Liga + K.-o.**: Zunächst Ligaspiele, danach ein Turnierbaum mit den besten 2, 4, 8, 16, 32 oder 64 Teams (je nach Grösse).
-- **Turnierbaum anzeigen**: Bei K.-o.-Turnieren separat ein- und ausschaltbar.
+**Für Besucher keine Anmeldung und kein allgemeines Passwort.**
 
-**Einstellungen speichern**, bevor Teams angelegt und der Spielplan gestartet wird. Nach dem Start lassen sich Format und Teamanzahl nur durch einen neuen Cup ändern.
+## 1. Als Turnierleitung anmelden
+Die Website öffnen, rechts oben **ADMIN** auswählen und das **separate Admin-Passwort** eingeben. Dieses Passwort nicht veröffentlichen oder auf GitHub speichern.
 
-## 2. Teams hinzufügen
-**+ TEAM HINZUFÜGEN** anklicken, Name eingeben und optional ein PNG/JPG/WebP-Logo hochladen. Spielerlisten oder E-Mail-Adressen sind nicht notwendig.
+## 2. Teams erfassen
+Unter **VERWALTUNG** die acht Teams anlegen, jeweils mit **Name und optionalem Logo**. Die Reihenfolge bestimmt die Gruppeneinteilung:
 
-Nach dem Anlegen wird **ein individuelles Resultatpasswort** angezeigt. Sofort kopieren und sicher an die jeweilige Teamleitung weitergeben. Unter **PASSWORT** kann der Admin später ein neues Passwort vergeben.
+- Teams 1–4 → **Gruppe A**
+- Teams 5–8 → **Gruppe B**
 
-## 3. Spielplan generieren
-Sobald genau die gewählte Anzahl Teams erfasst ist, auf **SPIELPLAN GENERIEREN** klicken. Bei Liga + K.-o. wird zunächst nur die Liga gestartet; nach Abschluss aller Ligaresultate erscheint **K.-O.-PHASE STARTEN**.
+Keine Spielerlisten, E-Mails, Teamkonten oder Team-Passwörter für die Resultatmeldung nötig.
 
-## 4. Resultate melden
-Das Team öffnet die Cup-Website, gibt zuerst das allgemeine Website-Passwort ein und wählt dann **RESULTAT MELDEN**. Es meldet sich mit **Teamname + individuellem Resultatpasswort** an.
+## 3. Spielplan erzeugen
+Sobald acht Teams erfasst sind, **12 Gruppenspiele + Finale generieren** auswählen. Dadurch erscheinen für jede Gruppe drei Spieltage mit jeweils zwei Partien. Beide Gruppen werden öffentlich angezeigt; die Tabelle führt automatisch Punkte, Siege, Remis, Niederlagen und Tordifferenz.
 
-Es kann ausschliesslich ein **eigenes noch offenes** Matchresultat übermitteln. Anschliessend ist das Resultat gesperrt; nur der Admin kann es korrigieren. Bei Gleichstand im K.-o. muss ein Sieger nach Penaltyschiessen ausgewählt werden.
+## 4. Gruppenergebnisse direkt eintragen
+Im sichtbaren Spielplan direkt die beiden **Torzahlen** der jeweiligen Begegnung eingeben und auf **✓** klicken. Alle Besucher sehen die gespeicherten Ergebnisse ohne Login; die Tabellen werden neu berechnet. Nur der Admin darf nachträglich korrigieren.
 
-## 5. Neuer Cup
-**NEUEN CUP STARTEN** löscht die bisherigen Partien, Tabellen und Resultate, erhält aber die Teams und deren Passwörter. Das erfordert eine ausdrückliche Eingabebestätigung.
+## 5. Finale
+Erst wenn alle sechs Spiele einer Gruppe abgeschlossen sind, steht ihr Gruppensieger fest. Sobald beide Gruppensieger bekannt sind, werden sie automatisch in das Finalspiel übernommen. Das **Finalresultat** lässt sich mit dem Bearbeiten-Button in der Finalkarte erfassen.
 
-## Betrieb
-Die Website läuft unter der zugewiesenen kostenlosen Neon-Adresse. Es muss **keine neue Domain** gekauft werden. Die Plattform ist über das gemeinsame Passwort `banana` geschützt, zusätzlich gibt es individuelle Team- und Admin-Zugänge.
+**Wichtig:** Bei Punktegleichheit zählen derzeit Tordifferenz, erzielte Tore und zuletzt der Teamname. Lege vor dem Turnier zusätzliche Fairnessregeln oder ein Entscheidungsspiel fest, falls ein absolutes Unentschieden entstehen sollte.
+
+## 6. Neues Turnier starten
+Nur wenn wirklich nötig: Über **NEUEN CUP STARTEN** die bisherigen Spiele und Ergebnisse zurücksetzen. Erfasste Teams bleiben bestehen. Der Admin muss diese Löschung ausdrücklich bestätigen.
+
+Die bisherige Regel, dass Besucher zunächst `banana` eingeben müssen, ist aufgehoben.
