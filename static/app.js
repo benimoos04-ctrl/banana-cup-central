@@ -128,7 +128,7 @@ function settingsFieldsV2(cfg, locked=false) {
   <label class="check-row return-switch" ${mode==='knockout'?'hidden':''}><input type="checkbox" name="double_round" ${cfg.double_round?'checked':''} ${locked?'disabled':''}><span>Hin- und Rückrunde</span></label>`;
 }
 function createTeamModalV2(){
-  return modalTemplate('Team hinzufügen',`<p class="modal-help">Nur Teamname und optional ein Logo. Das individuelle Resultatpasswort wird automatisch erstellt und einmal angezeigt.</p><form data-form="new-team"><div class="field"><label>Teamname *</label><input name="name" minlength="2" maxlength="55" required autofocus placeholder="z. B. Banana United"></div><div class="field"><label>Teamlogo (optional)</label><input name="logo_file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG oder WebP; wird automatisch verkleinert.</small></div><div class="field"><label>Teamfarbe</label><input name="color" type="color" value="#FFD400" style="height:48px;padding:6px"></div><div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button><button class="btn btn-yellow" type="submit">TEAM HINZUFÜGEN ↗</button></div></form>`);
+  return modalTemplate('Team hinzufügen',`<p class="modal-help">Nur der Teamname und optional ein Logo sind nötig. Als Admin kannst du alle Resultate später direkt im Gruppenspielplan eintragen.</p><form data-form="new-team"><div class="field"><label>Teamname *</label><input name="name" minlength="2" maxlength="55" required autofocus placeholder="z. B. Banana United"></div><div class="field"><label>Teamlogo (optional)</label><input name="logo_file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG oder WebP; wird automatisch verkleinert.</small></div><div class="field"><label>Teamfarbe</label><input name="color" type="color" value="#FFD400" style="height:48px;padding:6px"></div><div class="modal-footer"><button class="btn btn-ghost" type="button" data-action="close-modal">ABBRECHEN</button><button class="btn btn-yellow" type="submit">TEAM HINZUFÜGEN ↗</button></div></form>`);
 }
 function editTeamModalV2(c){
   if(!c)return '';
@@ -296,7 +296,7 @@ document.addEventListener('submit',async e=>{
       await request(type==='cup'?'/admin/cup':'/admin/reset','POST',body);modal=null;await refresh();toast(type==='cup'?'Cup-Einstellungen gespeichert.':'Neuer Cup erstellt, Teams bleiben bestehen.');
     }else if(type==='new-team'){
       const data=new FormData(f),name=String(data.get('name')||'').trim(),color=String(data.get('color')||'#FFD400'),logo=await logoDataV2(data.get('logo_file'));
-      const answer=await request('/admin/teams','POST',{name,color,logo:logo||''});await refresh();modal={kind:'credentials',teamName:name,password:answer.result_password};renderModal();toast('Team hinzugefügt.');
+      const answer=await request('/admin/teams','POST',{name,color,logo:logo||''});await refresh();if(state.cup.format==='groups_final'){modal=null;renderModal();toast('Team hinzugefügt.');}else{modal={kind:'credentials',teamName:name,password:answer.result_password};renderModal();toast('Team hinzugefügt.');}
     }else if(type==='edit-team'){
       const data=new FormData(f),id=Number(f.dataset.id),name=String(data.get('name')||'').trim(),color=String(data.get('color')||'#FFD400');let logo=await logoDataV2(data.get('logo_file'));
       if(logo===undefined&&data.has('remove_logo'))logo='';await request('/admin/teams/'+id,'PATCH',{name,color,...(logo!==undefined?{logo}:{})});modal=null;await refresh();toast('Team gespeichert.');
