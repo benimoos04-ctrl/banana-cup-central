@@ -13,7 +13,7 @@
 - **Ergebnisbedienung:** Torzahlen direkt in den Gruppenspielzeilen eintippen und mit ✓ speichern; Finale über eigene Score-Maske.
 - **Gruppenzuordnung:** erste vier vom Admin hinzugefügte Teams = Gruppe A, nächste vier = Gruppe B; Speicherung nach `participants.joined_at,club_id`.
 - **Automatik:** je 3 Spieltage pro Gruppe, Tabellen mit 3/1/0 Punkten, Tordifferenz, Toren, danach alphabetischer Teamname als letzter Tiebreaker; Finalisten nach Abschluss jeder Gruppe automatisch gesetzt.
-- **Design:** Banana-Cup-Wappen, Stadion-Design, PCM als offizieller Medienpartner; zwei Spielplan-Spalten und Finalpfad darüber.
+- **Design:** Banana-Cup-Wappen, luftiges Stadion-Design, **FK Gaming** als deutlich sichtbarer Sponsor (PNG), **PCM** als offizieller Medienpartner (PNG); zwei Spielplan-Spalten und Finalpfad darüber. Besucher und Admin sehen dieselbe Startseite; Admin erhält zusätzlich eine schmale Toolbar und Inline-Resultatfelder. Kein Login-Redirect auf die separate Verwaltung. 
 - **Kosten:** bestehender Neon-Free-Tarif, keine Domain oder Zahlungsmethode.
 
 ## Code und Tests
