@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -euxo pipefail
 BASE="https://br-still-star-b99xns2r-bananacup.compute.c-7.eu-central-1.aws.neon.tech"
 echo "Checking public Banana Cup..."
 curl --fail --silent --show-error --retry 3 --retry-delay 2 "$BASE/" -o cup-home.html
