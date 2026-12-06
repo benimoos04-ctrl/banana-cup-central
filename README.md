@@ -17,7 +17,7 @@ Die aktuelle Veranstaltung ist ab **6. Dezember 2026** für genau **acht Teams**
 
 **Jede Person** kann die Website, beide Spielpläne, Tabellen und das Finale mit dem Link direkt öffnen – **ohne Login und ohne das alte Seitenpasswort**. Bearbeitung ist davon strikt getrennt:
 
-- Admin meldet sich über **ADMIN** mit dem separaten Admin-Passwort an.
+- Admin öffnet über **ADMIN-LOGIN** eine einfache Passwortabfrage (kein Benutzername). Nach dem Login bleibt er auf der **gleichen Startseite wie alle Besucher**. Zusätzlich erscheint eine schmale Werkzeugleiste zum Hinzufügen/Bearbeiten von Teams und zum Erstellen des Spielplans.
 - Ausschliesslich der Admin erstellt Teams, vergibt Logos und speichert/korrigiert Resultate.
 - Im jeweiligen Spielplan die Tore **direkt in die beiden kleinen Felder** eingeben und mit **✓** speichern.
 - Der Finalscore wird im oberen Finalfeld vom Admin über einen Bearbeiten-Button erfasst.
@@ -27,7 +27,7 @@ Das aktuelle Cup-Projekt enthält noch allgemeine Modi (2–64 Teams, Liga, K.-o
 
 ## Branding und Medienpartner
 
-Das offizielle Banana-Cup-Wappen und **PCM – Pro Clubs Magazine** als offizieller Medienpartner sind enthalten. Der Partner erscheint dezent auf der Startseite und im Footer.
+Das offizielle Banana-Cup-Wappen wird verwendet. **FK Gaming** ist als Sponsor mit dem hochgeladenen, zugeschnittenen Original-PNG direkt unter der Startseiten-Einleitung deutlich sichtbar. **PCM – Pro Clubs Magazine** steht daneben als offizieller Medienpartner mit PNG-Logo und Instagram-Verlinkung. Beide Partner sind auch im Footer aufgeführt.
 
 ## Projektstruktur
 
