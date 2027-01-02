@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,randomUUID,scryptSync} from 'node:crypto';
 import vm from 'node:vm';
 import handler from '../index.mjs';
 const base='https://app.test',csrf='c'.repeat(64),admin='a'.repeat(64),player='b'.repeat(64),pid=randomUUID(),did=randomUUID(),viewer='e'.repeat(64),access='f'.repeat(64);
@@ -8,6 +8,7 @@ const bytes=Buffer.from('%PDF-1.4\nQA synthetic\n%%EOF\n');
 const doc={id:did,title:'Regression',category:'Training',file_name:'test.pdf',size_bytes:bytes.length,created_at:new Date().toISOString(),archived_at:null};
 const sessions=new Map([[sha(admin),{role:'admin',player_id:null}],[sha(player),{role:'player',player_id:pid,expires:new Date(Date.now()+90*86400000).toISOString()}]]);
 const inserts=new Set();
+const adminPassword='QA-only-test-password',adminSalt='qa-only-salt',adminHash=scryptSync(adminPassword,adminSalt,64).toString('hex');
 let tracking=false;
 process.env.DATABASE_URL='postgresql://demo:demo@db.example.test/db';
 globalThis.fetch=async(url,options)=>{
@@ -15,7 +16,7 @@ globalThis.fetch=async(url,options)=>{
  const {query,params}=JSON.parse(options.body);
  let rows=[];
  if(query.startsWith('SELECT role,player_id,expires FROM feedback_sessions')){const found=sessions.get(params[0]);if(found)rows=[found]}
- else if(query.startsWith('INSERT INTO feedback_sessions')){assert.equal(params[2],'player');assert.match(query,/interval '90 days'/);sessions.set(params[0],{role:params[2],player_id:params[1],expires:new Date(Date.now()+90*86400000).toISOString()})}
+ else if(query.startsWith('INSERT INTO feedback_sessions')){assert.ok(['admin','player'].includes(params[2]));if(params[2]==='player')assert.match(query,/interval '90 days'/);else assert.equal(params[1],null);sessions.set(params[0],{role:params[2],player_id:params[1],expires:new Date(Date.now()+(params[2]==='player'?90:7)*86400000).toISOString()})}
  else if(query.startsWith('UPDATE feedback_sessions SET expires')){const found=sessions.get(params[0]);assert.equal(found.role,'player');found.expires=new Date(Date.now()+90*86400000).toISOString();rows=[{expires:found.expires}]}
  else if(query.startsWith('SELECT id FROM feedback_players WHERE token'))rows=params[0]===access?[{id:pid}]:[];
  else if(query.startsWith('INSERT INTO feedback_documents')){inserts.add(params[0]);assert.equal(Buffer.from(params[4],'base64').toString(),bytes.toString());}
@@ -32,7 +33,9 @@ globalThis.fetch=async(url,options)=>{
  else if(query.startsWith('UPDATE feedback_documents SET archived_at'))doc.archived_at=params[1]?new Date().toISOString():null;
  else if(query.startsWith('UPDATE feedback_documents SET title'))doc.title=params[0];
  else if(query.startsWith('SELECT p.id,p.name,p.token,r.opened_at'))rows=[{id:pid,name:'Test only',token:access,opened_at:null,active_seconds:0}];
- else if(query.startsWith('SELECT * FROM feedback_admin'))rows=[{password_hash:'existing'}];
+ else if(query.startsWith('SELECT * FROM feedback_admin'))rows=[{password_hash:adminHash,salt:adminSalt}];
+ else if(query.startsWith('INSERT INTO feedback_attempts'))rows=[{count:1}];
+ else if(query.startsWith('DELETE FROM feedback_attempts'))rows=[];
  else if(query.startsWith('DELETE FROM feedback_sessions'))sessions.delete(params[0]);
  else if(query==='SELECT 1')rows=[{'?column?':1}];
  else throw Error('Unhandled test query '+query.slice(0,100));
@@ -54,6 +57,19 @@ await check('admin + player tabs coexist; unauthorized access denied',async()=>{
 await check('legacy admin cookie still works',async()=>{assert.equal((await req('/admin/access',{cookie:legacy})).status,200)});
 await check('login return route and safe redirect',async()=>{let r=await req('/login?next=%2Fadmin%2Fdocuments');assert.equal(r.headers.get('location'),'/admin/documents');r=await req('/login?next=https%3A%2F%2Fevil.example');assert.ok(r.headers.get('location').startsWith('/admin'))});
 const dp='/player/documents/'+did;
+await check('admin login available in global header, on player pages and logged-out pages',async()=>{
+ for(const [path,cookie] of [['/',''],['/player/documents',playerOnly],[dp,playerOnly],[dp,''],['/player/login',''],['/login',playerOnly]]){
+  const page=await req(path,{cookie});assert.ok([200,403].includes(page.status));const h=await page.text();assert.match(h,/<nav class="header-actions" aria-label="Kontozugang">/);assert.match(h,/href="\/login">Admin-Login<\/a>/);
+ }
+ assert.match(await (await req('/admin/documents')).text(),/href="\/admin">Admin-Übersicht<\/a>/);
+});
+await check('admin password sign-in works even with existing player cookie; roles stay separate',async()=>{
+ const login=await req('/login',{cookie:playerOnly});assert.equal(login.status,200);assert.match(await login.text(),/name="password"/);
+ const wrong=await req('/login',{method:'POST',cookie:playerOnly,body:new URLSearchParams({csrf,password:'wrong'})});assert.equal(wrong.status,200);assert.match(await wrong.text(),/Passwort ist nicht korrekt/);
+ const response=await req('/login',{method:'POST',cookie:playerOnly,body:new URLSearchParams({csrf,password:adminPassword})});assert.equal(response.status,303);assert.equal(response.headers.get('location'),'/admin');
+ const header=response.headers.get('set-cookie');assert.match(header,/bu_admin_session=[a-f0-9]{64}/);assert.doesNotMatch(header,/bu_player_session=/);
+ const freshAdmin=header.match(/bu_admin_session=[a-f0-9]{64}/)[0];assert.equal((await req('/admin/documents',{cookie:freshAdmin+'; '+playerOnly})).status,200);assert.equal((await req(dp,{cookie:freshAdmin+'; '+playerOnly})).status,200);
+});
 await check('admin copyable generic and individual PDF links',async()=>{
  const list=await (await req('/admin/documents')).text();assert.match(list,/Direktlink für Spieler/);assert.ok(list.includes(dp));
  const html=await (await req('/admin/documents/'+did)).text();assert.ok(html.includes(dp));assert.ok(html.includes('/p/'+access+'?next='+encodeURIComponent(dp)));assert.match(html,/Nur einzeln an die jeweilige Person/);
