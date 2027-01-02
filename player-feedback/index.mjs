@@ -107,6 +107,19 @@ function adminNext(value){
  if(/^\/admin\/documents\/[a-f0-9-]+$/.test(path)&&uuid.test(path.split('/').at(-1)))return path;
  return '/admin/documents';
 }
+const PLAYER_SESSION_AGE=90*24*60*60;
+function playerNext(value){
+ if(value==='/player'||value==='/player/documents')return value;
+ if(typeof value==='string'&&value.startsWith('/player/documents/')&&uuid.test(value.slice('/player/documents/'.length)))return value;
+ return '/player';
+}
+function personalToken(value){
+ if(typeof value!=='string'||value.length>500)return null;
+ const v=value.trim();
+ if(/^[a-f0-9]{64}$/.test(v))return v;
+ try{const u=new URL(v);if(u.origin!==BASE||u.username||u.password)return null;return u.pathname.match(/^\/p\/([a-f0-9]{64})\/?$/)?.[1]||null}catch{return null}
+}
+function docSharePath(id){return '/player/documents/'+id}
 function pdfRange(raw,size){
  if(!raw||!raw.startsWith('bytes=')||raw.includes(','))return null;
  const m=raw.match(/^bytes=(\d*)-(\d*)$/);
@@ -148,8 +161,17 @@ export default async function handler(req){
  const error=(title,msg,status=400,back=null)=>page('<div class="panel"><h1>'+H(title)+'</h1><p>'+H(msg)+'</p>'+btn(back||'/','Zurück','alt')+'</div>',status);
  const next=adminNext(u.searchParams.get('next')||'/admin');
  const adminLogin=()=>'/login?next='+encodeURIComponent(adminNext(path+u.search));
+ const playerLoginPage=(target,note='',status=403)=>page('<div class="panel" style="max-width:560px;margin:30px auto"><span class="eyebrow">Spielerzugang</span><h1>'+ (target.startsWith('/player/documents/')?'Dokument öffnen':'Willkommen zurück')+'</h1><p>Füge deinen persönlichen Spielerzugangslink ein. Danach gelangst du direkt zur gewünschten Seite und bleibst auf diesem Browser bis zu 90 Tage angemeldet.</p>'+(note?'<p class="error" role="alert">'+H(note)+'</p>':'')+form('/player/login','<input type="hidden" name="next" value="'+H(target)+'">'+field('access','Dein persönlicher Spielerzugangslink','type="password" required maxlength="500" autocomplete="off" placeholder="Hier deinen Zugangslink einfügen"')+'<p>'+button('Anmelden & weiter','dark')+'</p>')+'<p class="muted">Du hast deinen Zugangslink nicht mehr? Frage die Vereinsleitung. Teile den persönlichen Link nicht mit anderen.</p></div>',status);
  const denied=()=>path.startsWith('/admin')?page('<div class="panel"><h1>Admin-Anmeldung erforderlich</h1><p>Bitte melde dich als Vereinsleitung an. Falls dein Login abgelaufen ist, wähle die PDF nach dem Anmelden erneut aus.</p>'+btn(adminLogin(),'Jetzt anmelden','dark')+'</div>',403):error('Kein Zugriff','Bitte öffne deinen persönlichen Spielerzugangslink.',403);
- const session=async(role,pid=null)=>{let t=rand();await sql('INSERT INTO feedback_sessions(token_hash,player_id,role) VALUES($1,$2,$3)',sha(t),pid,role);return red(role==='admin'?next:'/player',[...fresh,cook(role==='admin'?'bu_admin_session':'bu_player_session',t)])};
+ const session=async(role,pid=null,target='/player')=>{
+  const t=rand();
+  if(role==='player'){
+   await sql("INSERT INTO feedback_sessions(token_hash,player_id,role,expires) VALUES($1,$2,$3,now()+interval '90 days')",sha(t),pid,role);
+   return red(playerNext(target),[...fresh,cook('bu_player_session',t,PLAYER_SESSION_AGE)]);
+  }
+  await sql('INSERT INTO feedback_sessions(token_hash,player_id,role) VALUES($1,$2,$3)',sha(t),pid,role);
+  return red(next,[...fresh,cook('bu_admin_session',t)]);
+ };
  try{
  if(path==='/documents.js'&&m==='GET')return response(DOC_JS,200,{'Content-Type':'application/javascript; charset=utf-8'});
  if(path==='/assets.js')return response(JS,200,{'Content-Type':'application/javascript; charset=utf-8'});
@@ -163,10 +185,15 @@ export default async function handler(req){
  const legacy=cookie('bu_session'),adminToken=cookie('bu_admin_session'),playerToken=cookie('bu_player_session');
  const candidates=wanted==='admin'?[adminToken,legacy]:wanted==='player'?[playerToken,legacy]:[adminToken,playerToken,legacy];
  for(const candidate of [...new Set(candidates.filter(Boolean))]){
-  const result=await one('SELECT role,player_id FROM feedback_sessions WHERE token_hash=$1 AND expires>now()',sha(candidate));
+  const result=await one('SELECT role,player_id,expires FROM feedback_sessions WHERE token_hash=$1 AND expires>now()',sha(candidate));
   if(result&&(!wanted||result.role===wanted)){sess=result;token=candidate;break}
  }
  const admin=sess?.role==='admin',player=sess?.role==='player';
+ if(player&&m==='GET'&&(path==='/player'||path==='/player/documents'||(path.startsWith('/player/documents/')&&uuid.test(path.slice('/player/documents/'.length))))&&(token!==playerToken||new Date(sess.expires).getTime()<Date.now()+60*86400*1000)){
+  // Refresh only real page navigations, never PDF chunks, tracking or API calls.
+  const refreshed=await one("UPDATE feedback_sessions SET expires=now()+interval '90 days' WHERE token_hash=$1 AND role='player' AND expires>now() RETURNING expires",sha(token));
+  if(refreshed)fresh.push(cook('bu_player_session',token,PLAYER_SESSION_AGE));
+ }
  let f;if(m==='POST'){
   // Browsers can legitimately send Origin: null on normal form navigations
   // (Referrer-Policy: no-referrer). The role-aware session and random
@@ -198,9 +225,21 @@ export default async function handler(req){
   await sql("INSERT INTO feedback_documents(id,title,category,file_name,pdf,size_bytes) VALUES($1,$2,$3,$4,decode($5,'base64'),$6) ON CONFLICT(id) DO NOTHING",uploadId,title,category,name,buf.toString('base64'),buf.length);
   return red('/admin/documents/'+uploadId+'?msg=uploaded',fresh);
  }
+ if(path==='/player/login'){
+  const target=playerNext(m==='POST'?f.get('next'):u.searchParams.get('next'));
+  if(player)return red(target,fresh);
+  if(m==='GET')return playerLoginPage(target,'',200);
+  if(m==='POST'){
+   const access=personalToken(f.get('access'));
+   const p=access?await one('SELECT id FROM feedback_players WHERE token=$1',access):null;
+   if(!p)return playerLoginPage(target,'Der Zugangslink ist ungültig. Bitte kopiere deinen eigenen Link vollständig.',403);
+   return session('player',p.id,target);
+  }
+ }
  const docRoute=path.match(/^\/(admin|player)\/documents(?:\/([a-f0-9-]+))?(?:\/(file|track|confirm|edit|archive))?$/);
  if(docRoute){
   const [,role,id,action]=docRoute;
+  if(role==='player'&&!player&&m==='GET'&&!action)return playerLoginPage(playerNext(path));
   if((role==='admin'&&!admin)||(role==='player'&&!player))return denied();
   if(id&&!uuid.test(id))return error('Dokument nicht gefunden','',404);
   if(!id&&action)return error('Seite nicht gefunden','',404);
@@ -208,7 +247,7 @@ export default async function handler(req){
    if(admin){
     const [docs,players]=await Promise.all([sql('SELECT d.id,d.title,d.category,d.file_name,d.size_bytes,d.created_at,d.archived_at,count(r.player_id)::int AS opened,count(r.confirmed_at)::int AS confirmed FROM feedback_documents d LEFT JOIN feedback_document_reads r ON r.document_id=d.id GROUP BY d.id ORDER BY d.archived_at IS NOT NULL,d.created_at DESC'),one('SELECT count(*)::int AS count FROM feedback_players')]);
     const total=Number(players.count), archived=docs.filter(d=>d.archived_at), active=docs.filter(d=>!d.archived_at);
-    const cards=arr=>arr.map(d=>'<div class="panel doc-card"><div><h2>'+H(d.title)+'</h2><div class="doc-meta">'+H(d.category)+' · '+formatDocSize(d.size_bytes)+' · '+formatDocDate(d.created_at)+'</div><p class="doc-meta">'+d.opened+' / '+total+' geöffnet · '+d.confirmed+' / '+total+' bestätigt</p></div>'+btn('/admin/documents/'+d.id,'Auswertung & Details','dark')+'</div>').join('');
+    const cards=arr=>arr.map(d=>'<div class="panel doc-card"><div><h2>'+H(d.title)+'</h2><div class="doc-meta">'+H(d.category)+' · '+formatDocSize(d.size_bytes)+' · '+formatDocDate(d.created_at)+'</div><p class="doc-meta">'+d.opened+' / '+total+' geöffnet · '+d.confirmed+' / '+total+' bestätigt</p></div>'+btn('/admin/documents/'+d.id,d.archived_at?'Auswertung & Details':'Teilen & Auswertung','dark')+(d.archived_at?'':'<div style="width:100%"><label>Direktlink für Spieler</label>'+linkbox('doc-'+d.id,BASE+docSharePath(d.id))+'</div>')+'</div>').join('');
     return page('<div class="nav doc-nav">'+btn('/admin','Admin-Übersicht','alt')+btn('/admin/access','Spielerzugänge','alt')+'</div><h1>Dokumente</h1><p>Trainingsfeedbacks, Regelwerke und weitere PDFs für alle registrierten Spieler. Lade neue Dokumente hoch und kontrolliere Öffnungen, ungefähre Ansichtszeit und Lesebestätigungen.</p><div class="panel"><h2>PDF veröffentlichen</h2><form id="doc-upload" method="post" action="/admin/documents/upload" enctype="multipart/form-data"><input type="hidden" name="csrf" value="'+csrf+'"><input type="hidden" name="request_id" value="'+randomUUID()+'">'+field('title','Dokumentname','required maxlength="160" placeholder="Training 30.12.2026 – Feedback"')+'<label for="category">Kategorie</label><input id="category" name="category" list="doc-categories" maxlength="80" value="Trainingsfeedback"><datalist id="doc-categories">'+DOC_CATEGORIES.map(c=>'<option value="'+H(c)+'">').join('')+'</datalist><label for="pdf">PDF-Datei (max. 8 MB)</label><input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" required><p class="muted">Das Dokument wird nach dem Upload sofort für alle Spieler sichtbar.</p><p id="upload-status" class="muted" role="status" aria-live="polite"></p><button id="upload-submit" class="dark" type="submit">PDF hochladen &amp; veröffentlichen</button></form><script src="/documents.js" defer></script></div><h2>Veröffentlichte Dokumente ('+active.length+')</h2><div class="doc-list">'+(cards(active)||'<div class="panel">Noch keine Dokumente hochgeladen.</div>')+'</div>'+(archived.length?'<details class="panel"><summary>Archivierte Dokumente ('+archived.length+')</summary><div class="doc-list" style="margin-top:15px">'+cards(archived)+'</div></details>':''));
    }
    const docs=await sql('SELECT d.id,d.title,d.category,d.size_bytes,d.created_at,r.opened_at,r.confirmed_at,r.active_seconds FROM feedback_documents d LEFT JOIN feedback_document_reads r ON r.document_id=d.id AND r.player_id=$1 WHERE d.archived_at IS NULL ORDER BY d.created_at DESC',sess.player_id);
@@ -239,10 +278,11 @@ export default async function handler(req){
    const archive=f.get('state')==='archive'?true:f.get('state')==='restore'?false:!d.archived_at;await sql('UPDATE feedback_documents SET archived_at=CASE WHEN $2::boolean THEN COALESCE(archived_at,now()) ELSE NULL END WHERE id=$1',id,archive);return red('/admin/documents/'+id+'?msg=visibility',fresh);
   }
   if(admin&&!action&&m==='GET'){
-   const rows=await sql('SELECT p.id,p.name,r.opened_at,r.last_opened_at,r.active_seconds,r.confirmed_at FROM feedback_players p LEFT JOIN feedback_document_reads r ON r.player_id=p.id AND r.document_id=$1 ORDER BY lower(p.name)',id);
+   const rows=await sql('SELECT p.id,p.name,p.token,r.opened_at,r.last_opened_at,r.active_seconds,r.confirmed_at FROM feedback_players p LEFT JOIN feedback_document_reads r ON r.player_id=p.id AND r.document_id=$1 ORDER BY lower(p.name)',id);
    const opened=rows.filter(r=>r.opened_at).length,confirmed=rows.filter(r=>r.confirmed_at).length;
+   const share=d.archived_at?'':'<div class="panel"><h2>PDF teilen</h2><p>Dieser Direktlink ist für den Teamchat gedacht. Angemeldete Spieler gelangen sofort zur PDF. Andere melden sich mit ihrem eigenen Zugangslink an.</p>'+linkbox('doc-share',BASE+docSharePath(id))+'<details style="margin-top:16px"><summary>Persönliche Direktlinks mit automatischer Anmeldung</summary><p class="notice">Diese Links öffnen zugleich das private Spielerkonto. Nur einzeln an die jeweilige Person senden – niemals in den Gruppenchat.</p>'+rows.map(r=>'<div style="margin-top:12px"><label>'+H(r.name)+'</label>'+linkbox('doc-person-'+r.id,BASE+'/p/'+r.token+'?next='+encodeURIComponent(docSharePath(id)))+'</div>').join('')+'</details></div>';
    const note={uploaded:'PDF veröffentlicht.',saved:'Dokumentname und Kategorie gespeichert.',visibility:'Sichtbarkeit aktualisiert.'}[u.searchParams.get('msg')];
-   return page(btn('/admin/documents','Alle Dokumente','alt')+'<h1>'+H(d.title)+'</h1><div class="doc-meta">'+H(d.category)+' · '+formatDocSize(d.size_bytes)+' · '+formatDocDate(d.created_at)+'</div>'+(note?'<p class="ok">'+H(note)+'</p>':'')+(d.archived_at?'<p class="notice">Archiviert – Spieler können das Dokument nicht mehr öffnen.</p>':'')+'<div class="grid" style="margin:20px 0"><div class="kpi"><strong>'+opened+' / '+rows.length+'</strong><span class="muted">Geöffnet</span></div><div class="kpi"><strong>'+confirmed+' / '+rows.length+'</strong><span class="muted">Gelesen bestätigt</span></div><div class="kpi"><strong>'+(rows.length-opened)+'</strong><span class="muted">Noch nicht geöffnet</span></div></div><div class="panel"><h2>Lesestatus je Spieler</h2><p class="muted">Die Ansichtszeit ist eine Schätzung: sichtbarer PDF-Viewer, keine Garantie für tatsächliches Lesen. Die Spieler bestätigen selbst, dass sie gelesen haben.</p><div class="doc-table"><table><thead><tr><th>Spieler</th><th>Status</th><th>Ansichtszeit</th><th>Erstmals geöffnet</th><th>Bestätigt am</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+H(r.name)+'</strong></td><td>'+docBadge(r)+'</td><td>'+formatDocTime(r.active_seconds)+'</td><td>'+formatDocDate(r.opened_at)+'</td><td>'+formatDocDate(r.confirmed_at)+'</td></tr>').join('')+'</tbody></table></div><p>'+btn('/admin/documents/'+id,'Status aktualisieren','alt')+'</p></div><div class="panel"><h2>Dokument verwalten</h2>'+form('/admin/documents/'+id+'/edit',field('title','Dokumentname','required maxlength="160" value="'+H(d.title)+'"')+field('category','Kategorie','required maxlength="80" value="'+H(d.category)+'"')+'<p>'+button('Änderungen speichern','dark')+'</p>')+'<div class="doc-actions"><a class="btn alt" href="/admin/documents/'+id+'/file" target="_blank" rel="noopener">PDF öffnen</a>'+form('/admin/documents/'+id+'/archive','<input type="hidden" name="state" value="'+(d.archived_at?'restore':'archive')+'">'+button(d.archived_at?'Wieder veröffentlichen':'Archivieren','alt'))+'</div><p class="muted">Beim Archivieren bleiben PDF und Lesestatistiken erhalten.</p></div>');
+   return page(btn('/admin/documents','Alle Dokumente','alt')+'<h1>'+H(d.title)+'</h1><div class="doc-meta">'+H(d.category)+' · '+formatDocSize(d.size_bytes)+' · '+formatDocDate(d.created_at)+'</div>'+(note?'<p class="ok">'+H(note)+'</p>':'')+(d.archived_at?'<p class="notice">Archiviert – Spieler können das Dokument nicht mehr öffnen.</p>':'')+share+'<div class="grid" style="margin:20px 0"><div class="kpi"><strong>'+opened+' / '+rows.length+'</strong><span class="muted">Geöffnet</span></div><div class="kpi"><strong>'+confirmed+' / '+rows.length+'</strong><span class="muted">Gelesen bestätigt</span></div><div class="kpi"><strong>'+(rows.length-opened)+'</strong><span class="muted">Noch nicht geöffnet</span></div></div><div class="panel"><h2>Lesestatus je Spieler</h2><p class="muted">Die Ansichtszeit ist eine Schätzung: sichtbarer PDF-Viewer, keine Garantie für tatsächliches Lesen. Die Spieler bestätigen selbst, dass sie gelesen haben.</p><div class="doc-table"><table><thead><tr><th>Spieler</th><th>Status</th><th>Ansichtszeit</th><th>Erstmals geöffnet</th><th>Bestätigt am</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+H(r.name)+'</strong></td><td>'+docBadge(r)+'</td><td>'+formatDocTime(r.active_seconds)+'</td><td>'+formatDocDate(r.opened_at)+'</td><td>'+formatDocDate(r.confirmed_at)+'</td></tr>').join('')+'</tbody></table></div><p>'+btn('/admin/documents/'+id,'Status aktualisieren','alt')+'</p></div><div class="panel"><h2>Dokument verwalten</h2>'+form('/admin/documents/'+id+'/edit',field('title','Dokumentname','required maxlength="160" value="'+H(d.title)+'"')+field('category','Kategorie','required maxlength="80" value="'+H(d.category)+'"')+'<p>'+button('Änderungen speichern','dark')+'</p>')+'<div class="doc-actions"><a class="btn alt" href="/admin/documents/'+id+'/file" target="_blank" rel="noopener">PDF öffnen</a>'+form('/admin/documents/'+id+'/archive','<input type="hidden" name="state" value="'+(d.archived_at?'restore':'archive')+'">'+button(d.archived_at?'Wieder veröffentlichen':'Archivieren','alt'))+'</div><p class="muted">Beim Archivieren bleiben PDF und Lesestatistiken erhalten.</p></div>');
   }
   if(player&&action==='track'&&m==='POST'){
    const kind=f.get('kind'),viewer=f.get('viewer')||'';
@@ -278,7 +318,7 @@ export default async function handler(req){
  if(path==='/player/read-feedback'&&m==='POST'){if(!player)return denied();await sql('UPDATE feedback_answers SET feedback_read_at=now() WHERE player_id=$1 AND feedback_updated_at IS NOT NULL',sess.player_id);return red('/player',fresh)}
 
  if(path==='/logout'&&m==='POST'){for(const t of [...new Set([adminToken,playerToken,legacy].filter(Boolean))])await sql('DELETE FROM feedback_sessions WHERE token_hash=$1',sha(t));return red('/',[...fresh,cook('bu_session','',0),cook('bu_admin_session','',0),cook('bu_player_session','',0)])}
- if(path==='/')return sess?red(admin?'/admin':'/player',fresh):page('<div class="panel hero"><span class="eyebrow">Deine Meinung zählt</span><h1>Player Feedback Center</h1><p>Gemeinsam besser werden. Spieler nutzen ihren persönlichen Einladungslink.</p>'+btn('/login','Vereinsleitung – anmelden','dark')+'</div>');
+ if(path==='/')return sess?red(admin?'/admin':'/player',fresh):page('<div class="panel hero"><span class="eyebrow">Deine Meinung zählt</span><h1>Player Feedback Center</h1><p>Gemeinsam besser werden. Spieler nutzen ihren persönlichen Zugangslink.</p>'+btn('/player/login','Spieler – anmelden','dark')+' '+btn('/login','Vereinsleitung – anmelden','dark')+'</div>');
  if(path==='/setup'||path==='/login'){
  const a=await one('SELECT * FROM feedback_admin WHERE id=1');if(!a)return error('Einrichtung fehlt','Bitte kontaktiere die Vereinsleitung.',503);const setup=path==='/setup';
  if(setup&&a.password_hash)return red('/login',fresh);
@@ -298,9 +338,9 @@ export default async function handler(req){
  if(join){const invite=await one('SELECT token FROM feedback_invites WHERE id=1');if(!invite||!eq(invite.token,join[1]))return error('Einladung ungültig','Bitte frage die Vereinsleitung nach einem neuen Link.',404);let note='',name='';
  if(m==='POST'){name=(f.get('name')||'').normalize('NFKC').trim().replace(/\s+/gu,' ');if(name.length<2||name.length>80||/[\p{C}]/u.test(name)||f.get('confirm')!=='yes')note='Bitte gib deinen eigenen Spielernamen ein.';else{const p=await one('INSERT INTO feedback_players(name) VALUES($1) ON CONFLICT DO NOTHING RETURNING token',name);if(p){return page('<div class="panel hero"><h1>Willkommen, '+H(name)+'!</h1><p>Dein Zugang wurde erstellt. Du kannst jetzt direkt die Umfrage ausfüllen.</p>'+btn('/p/'+p.token,'Jetzt zur Umfrage','dark')+'</div><div class="panel"><h2>Dein persönlicher Link</h2><p>Speichere ihn. Gib ihn nicht weiter – damit kannst du deine Antworten und das Feedback lesen.</p>'+linkbox('private',BASE+'/p/'+p.token)+'</div>')}note='Dieser Name ist schon registriert. Bitte nutze deinen persönlichen Link oder frage die Vereinsleitung.'}}
  return page('<div class="panel" style="max-width:650px;margin:auto"><span class="eyebrow">Spielerregistrierung</span><h1>Dein Feedback zählt.</h1><p>Die Vereinsleitung kann deine Antworten sehen. Andere Spieler haben keinen Zugriff darauf.</p>'+(note?'<p class="error">'+H(note)+'</p>':'')+form(path,field('name','Dein Spielername','required maxlength="80" autocomplete="nickname" value="'+H(name)+'"')+'<label><input type="checkbox" name="confirm" value="yes" required> Ich verwende meinen eigenen Namen.</label><p>'+button('Zugang erstellen','dark')+'</p>')+'</div>')}
- const pl=path.match(/^\/p\/([a-f0-9]{64})$/);if(pl&&m==='GET'){const p=await one('SELECT id FROM feedback_players WHERE token=$1',pl[1]);if(!p)return error('Link ungültig','Bitte frage die Vereinsleitung.',404);return session('player',p.id)}
+ const pl=path.match(/^\/p\/([a-f0-9]{64})$/);if(pl&&m==='GET'){const p=await one('SELECT id FROM feedback_players WHERE token=$1',pl[1]);if(!p)return error('Link ungültig','Bitte frage die Vereinsleitung.',404);return session('player',p.id,playerNext(u.searchParams.get('next')))}
  if(path==='/player'&&m==='GET'){
- if(!player)return denied();const p=await one('SELECT * FROM feedback_players WHERE id=$1',sess.player_id);if(!p)return denied();const rs=await sql('SELECT r.*,a.answers,a.feedback,a.feedback_updated_at,a.feedback_read_at FROM feedback_rounds r LEFT JOIN feedback_answers a ON a.round_id=r.id AND a.player_id=$1 WHERE r.opened OR a.player_id IS NOT NULL ORDER BY r.id DESC',p.id);
+ if(!player)return playerLoginPage('/player');const p=await one('SELECT * FROM feedback_players WHERE id=$1',sess.player_id);if(!p)return denied();const rs=await sql('SELECT r.*,a.answers,a.feedback,a.feedback_updated_at,a.feedback_read_at FROM feedback_rounds r LEFT JOIN feedback_answers a ON a.round_id=r.id AND a.player_id=$1 WHERE r.opened OR a.player_id IS NOT NULL ORDER BY r.id DESC',p.id);
  const unread=rs.filter(r=>r.feedback&&r.feedback_updated_at&&(!r.feedback_read_at||new Date(r.feedback_updated_at)>new Date(r.feedback_read_at)));
  const latest=unread.map(r=>String(r.feedback_updated_at)).sort().at(-1)||'';
  const docCount=await one('SELECT count(*)::int AS total,count(*) FILTER (WHERE r.opened_at IS NULL)::int AS unread FROM feedback_documents d LEFT JOIN feedback_document_reads r ON r.document_id=d.id AND r.player_id=$1 WHERE d.archived_at IS NULL',p.id);
